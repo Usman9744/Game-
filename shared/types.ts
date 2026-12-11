@@ -4,6 +4,18 @@ export type Mode = 'classic' | 'single' | 'rapid' | 'partner';
 export type ModeSetting = Mode | 'random';
 export type Phase = 'lobby' | 'answering' | 'review' | 'results' | 'final';
 export type PromptKind = 'list' | 'one';
+/** quick: obvious answers, shorter timer. think: guess what your friends will say. */
+export type PromptStyle = 'quick' | 'think';
+export type QuestionMix = 'mix' | PromptStyle;
+export const STYLE_INFO: Record<PromptStyle, { label: string; emoji: string; blurb: string }> = {
+  quick: { label: 'Quick-fire', emoji: '⏱️', blurb: 'Obvious answers, short timer. Don’t think, just type!' },
+  think: { label: 'Think-alike', emoji: '🤔', blurb: 'No right answer: guess what your friends will say.' },
+};
+/** Quick-fire rounds get half the lobby timer (at least 20s), plus 10s when there are 5 answers. */
+export function roundSeconds(base: number, style: PromptStyle | undefined, answers: number): number {
+  if (style !== 'quick') return base;
+  return Math.min(base, Math.max(20, Math.round(base / 2)) + (answers >= 5 ? 10 : 0));
+}
 
 export const MIN_PLAYERS = 3;
 export const MAX_PLAYERS = 12;
@@ -30,6 +42,8 @@ export interface Settings {
   rounds: number;
   answerSeconds: number;
   mode: ModeSetting;
+  /** Which questions to deal: a mix, or only quick-fire / only think-alike. */
+  questions: QuestionMix;
 }
 
 export const FACES = ['smile', 'grin', 'cool', 'wink', 'wow', 'sleepy', 'cat', 'nerd'] as const;
@@ -69,6 +83,8 @@ export interface Prompt {
   text: string;
   category: string;
   kind: PromptKind;
+  /** Built-in prompts always have a style; custom prompts don't (they use the normal timer). */
+  style?: PromptStyle;
   custom?: boolean;
   author?: string;
 }
@@ -129,6 +145,8 @@ export interface RoundPublic {
   answerCount: number;
   prompt: Prompt;
   deadline: number | null;
+  /** Length of this round's answer timer (quick-fire rounds are shorter). */
+  seconds: number;
   lockedCount: number;
   activeCount: number;
   /** Pairs (or a trio) of player ids for partner rounds. */

@@ -201,7 +201,19 @@ group votes.
 | 🎯 **Single Shot** | 1 | Matches score double. "One answer" prompts always play as Single Shot |
 | ⚡ **Rapid Five** | 5 | Shotgun the obvious answers |
 | 🤝 **Find Your Partner** | 3 | Players are randomly paired (a trio if the count is odd). +3 bonus per answer shared with your partner. Needs 4+ players; otherwise falls back to Classic |
-| 🎲 **Mix it up** | — | A random mode each round (default) |
+| 🎲 **Mix it up** | — | The question picks the mode each round (default): quick-fire questions play as Classic or Rapid Five, think-alike ones as Single Shot or Classic (or Find Your Partner with 4+ players) |
+
+### Quick-fire and think-alike questions
+
+Every built-in question is one of two kinds, shown as a chip on the TV and phones:
+
+- **⏱️ Quick-fire:** obvious answers ("Hot drinks", "Farm animals"). The timer is about half the
+  lobby setting (at least 20s, plus 10s when there are 5 answers). Don't think, just type.
+- **🤔 Think-alike:** no right answer, so you have to guess what your friends will say
+  ("Excuses for being late", "The most overrated food"). Full timer.
+
+The lobby's **Questions** setting deals a 🎲 Mix (about half and half), or only one kind.
+Custom prompts are played as written, with the full timer.
 
 ### Custom prompts
 

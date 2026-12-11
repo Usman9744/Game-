@@ -1,4 +1,4 @@
-import type { Prompt, PromptKind } from './types';
+import type { Prompt, PromptKind, PromptStyle } from './types';
 
 /**
  * Built-in prompt deck.
@@ -227,6 +227,34 @@ const deck: Record<string, { list?: string[]; one?: string[] }> = {
   },
 };
 
+/**
+ * "list" prompts that are think-alike: open-ended, so you have to guess what your friends will say.
+ * Every other "list" prompt is quick-fire (obvious answers). Every "one" prompt is think-alike.
+ */
+export const THINK_ALIKE = new Set([
+  'Vegetables kids hate',
+  'Things in a horror movie', 'TV shows everyone has binged', 'Things at the Oscars',
+  'Things you do before bed', 'Things you do in the morning', 'Excuses for being late', 'Things people forget at home',
+  'Things you check on your phone', 'Chores everyone hates', 'Things you do when you can’t sleep', 'Ways to procrastinate',
+  'Things people do in the shower', 'Things in your bag right now', 'Reasons to cancel plans', 'Things you say on a video call',
+  'Things you do while waiting in line',
+  'Things you do at an airport', 'Cities people dream of visiting', 'Things that go wrong on holiday', 'Souvenirs people buy',
+  'Things you see on a road trip', 'Languages people want to learn',
+  'Things you would take to a desert island', 'What you would buy if you won the lottery', 'Superpowers you would want',
+  'Things you would grab in a fire', 'Jobs you would try for a day', 'Animals you would want as a pet if anything were allowed',
+  'Things you would do if you were invisible', 'Famous people you would invite to dinner', 'Ways to survive a zombie apocalypse',
+  'Things you would do with a free day', 'Things you would ban if you ruled the world', 'Skills you wish you had',
+  'Things that make noise at night', 'Things you lose all the time', 'Things that are soft', 'Things that smell good',
+  'Things that smell bad',
+  'Things people do in meetings', 'Things a teacher says', 'Reasons to call in sick',
+  'Wedding traditions', 'Things that make a great party', 'Dance moves', 'Things you say when you meet someone new',
+  'Things people argue about', 'Things on a first date', 'Karaoke songs', 'Reasons to throw a party',
+  'Things that are cold', 'Things that are sticky',
+]);
+
+const styleOf = (text: string, kind: PromptKind): PromptStyle =>
+  kind === 'one' || THINK_ALIKE.has(text) ? 'think' : 'quick';
+
 export const BUILT_IN_PROMPTS: Prompt[] = Object.entries(deck).flatMap(([category, kinds]) =>
   (['list', 'one'] as PromptKind[]).flatMap((kind) =>
     (kinds[kind] ?? []).map((text, i) => ({
@@ -234,6 +262,7 @@ export const BUILT_IN_PROMPTS: Prompt[] = Object.entries(deck).flatMap(([categor
       text,
       category,
       kind,
+      style: styleOf(text, kind),
     })),
   ),
 );

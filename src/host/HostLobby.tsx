@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
-import { MAX_PLAYERS, MIN_PLAYERS, MODE_INFO, type Mode, type ModeSetting, type RoomState } from '../../shared/types';
+import { MAX_PLAYERS, MIN_PLAYERS, MODE_INFO, STYLE_INFO, type Mode, type ModeSetting, type QuestionMix, type RoomState } from '../../shared/types';
 import { Head } from '../components/Head';
 import { FullscreenButton, Logo, MuteButton } from '../components/ui';
 import { prettyUrl } from '../lib/joinUrl';
@@ -139,6 +139,19 @@ export default function HostLobby({ room, act, joinUrl, joinBase, showToast }: P
                   >{s}s</button>
                 ))}
               </div>
+              <div className="mt-1 text-xs opacity-60">⏱️ Quick-fire rounds get about half.</div>
+            </div>
+            <div>
+              <div className="mb-2 font-semibold opacity-80">Questions</div>
+              <div className="flex gap-1" role="group" aria-label="Questions">
+                {QUESTION_CHOICES.map(([value, label, blurb]) => (
+                  <button key={value} title={blurb}
+                    onClick={() => act('settings:update', { questions: value })}
+                    aria-pressed={settings.questions === value}
+                    className={`rounded-xl px-3 py-2 font-semibold ${settings.questions === value ? 'bg-sun text-ink' : 'bg-white/10'}`}
+                  >{label}</button>
+                ))}
+              </div>
             </div>
           </div>
         </div>
@@ -185,3 +198,9 @@ function Stepper({ label, value, min, max, onChange }: { label: string; value: n
     </div>
   );
 }
+
+const QUESTION_CHOICES: Array<[QuestionMix, string, string]> = [
+  ['mix', '🎲 Mix', 'A blend of quick-fire and think-alike questions'],
+  ['quick', `${STYLE_INFO.quick.emoji} ${STYLE_INFO.quick.label}`, STYLE_INFO.quick.blurb],
+  ['think', `${STYLE_INFO.think.emoji} ${STYLE_INFO.think.label}`, STYLE_INFO.think.blurb],
+];

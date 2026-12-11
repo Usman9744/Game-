@@ -4,8 +4,8 @@ import { buildGroups, cleanAnswer, makePartners, Merges, normalizeAnswer, scoreR
 import { suggestMerges } from '../shared/suggest';
 import {
   COLORS, FACES, MAX_ANSWER_LENGTH, MAX_NAME_LENGTH, MAX_PLAYERS, MIN_PLAYERS, MODE_INFO,
-  MAX_MERGE_PILES, OBJECTIONS_PER_ROUND, TYPING_WINDOW_MS, VOTE_SECONDS,
-  type AnswerGroup, type Face, type MergeSuggestion, type VoteKind, type Mode, type Phase, type Prompt, type PromptKind,
+  MAX_MERGE_PILES, OBJECTIONS_PER_ROUND, TYPING_WINDOW_MS, VOTE_SECONDS, roundSeconds,
+  type AnswerGroup, type Face, type MergeSuggestion, type VoteKind, type Mode, type Phase, type Prompt, type PromptKind, type PromptStyle,
   type PlayerStatus, type PublicPlayer, type RoomState, type Settings, type VoteResult, type YouState,
 } from '../shared/types';
 
@@ -44,6 +44,7 @@ interface Round {
   mode: Mode;
   prompt: Prompt;
   deadline: number | null;
+  seconds: number;
   partners: string[][];
   subs: Submission[];
   merges: Array<[string, string]>;
@@ -69,7 +70,7 @@ export class Room {
   lastActivity = Date.now();
 
   phase: Phase = 'lobby';
-  settings: Settings = { rounds: 6, answerSeconds: 60, mode: 'random' };
+  settings: Settings = { rounds: 6, answerSeconds: 60, mode: 'random', questions: 'mix' };
   private players = new Map<string, Player>(); // insertion order = join order
   private round: Round | null = null;
   private customQueue: Prompt[] = [];
@@ -211,6 +212,7 @@ export class Room {
     if (patch.rounds !== undefined) s.rounds = Math.max(1, Math.min(20, Math.round(Number(patch.rounds)) || 6));
     if (patch.answerSeconds !== undefined) s.answerSeconds = Math.max(15, Math.min(180, Math.round(Number(patch.answerSeconds)) || 60));
     if (patch.mode !== undefined && (patch.mode === 'random' || patch.mode in MODE_INFO)) s.mode = patch.mode;
+    if (patch.questions === 'mix' || patch.questions === 'quick' || patch.questions === 'think') s.questions = patch.questions;
     this.settings = s;
     this.changed();
   }
@@ -242,27 +244,44 @@ export class Room {
 
   private choosePromptAndMode(): { prompt: Prompt; mode: Mode } {
     const playerCount = this.players.size;
-    let mode: Mode = this.settings.mode === 'random'
-      ? pick<Mode>(['classic', 'classic', 'single', 'rapid', 'partner'])
-      : this.settings.mode;
+    const mix = this.settings.questions;
+    let mode: Mode;
+    let kind: PromptKind;
+    let style: PromptStyle | null;
+    if (this.settings.mode === 'random') {
+      // The question decides the round: quick-fire gets 3 or 5 answers, think-alike gets 1 or 3.
+      style = mix === 'mix' ? pick<PromptStyle>(['quick', 'think']) : mix;
+      if (style === 'quick') {
+        kind = 'list';
+        mode = pick<Mode>(['classic', 'rapid']);
+      } else {
+        kind = Math.random() < 0.5 ? 'one' : 'list';
+        mode = kind === 'one' ? 'single' : playerCount >= 4 && Math.random() < 0.4 ? 'partner' : 'classic';
+      }
+    } else {
+      mode = this.settings.mode;
+      style = mix === 'mix' ? null : mix;
+      kind = mode === 'single' && style !== 'quick' && Math.random() < 0.5 ? 'one' : 'list';
+    }
     if (mode === 'partner' && playerCount < 4) mode = 'classic';
 
     let prompt = this.customQueue.shift();
     if (!prompt) {
-      // In random mode, sometimes deal a "one answer" prompt, which forces Single Shot.
-      const wantOne = mode === 'single' ? Math.random() < 0.5 : this.settings.mode === 'random' && Math.random() < 0.2;
-      const kind: PromptKind = wantOne ? 'one' : 'list';
-      let pool = BUILT_IN_PROMPTS.filter((p) => p.kind === kind && !this.usedPromptIds.has(p.id));
+      const fits = (p: Prompt, withStyle: boolean) => p.kind === kind && (!withStyle || !style || p.style === style);
+      let pool = BUILT_IN_PROMPTS.filter((p) => fits(p, true) && !this.usedPromptIds.has(p.id));
       if (!pool.length) {
-        for (const p of BUILT_IN_PROMPTS) if (p.kind === kind) this.usedPromptIds.delete(p.id);
-        pool = BUILT_IN_PROMPTS.filter((p) => p.kind === kind);
+        // This kind of question has run out: allow repeats of it.
+        for (const p of BUILT_IN_PROMPTS) if (fits(p, true)) this.usedPromptIds.delete(p.id);
+        pool = BUILT_IN_PROMPTS.filter((p) => fits(p, true));
       }
+      if (!pool.length) pool = BUILT_IN_PROMPTS.filter((p) => fits(p, false)); // e.g. no quick-fire "one" prompts
       prompt = pick(pool);
       this.usedPromptIds.add(prompt.id);
     }
     if (prompt.kind === 'one') mode = 'single';
     return { prompt, mode };
   }
+
 
   private startRound(number: number) {
     const { prompt, mode } = this.choosePromptAndMode();
@@ -273,15 +292,16 @@ export class Room {
       p.objectionsUsed = 0;
       p.hasVoted = false;
     }
+    const seconds = roundSeconds(this.settings.answerSeconds, prompt.style, MODE_INFO[mode].answers);
     this.round = {
-      number, mode, prompt,
-      deadline: Date.now() + this.settings.answerSeconds * 1000,
+      number, mode, prompt, seconds,
+      deadline: Date.now() + seconds * 1000,
       partners: mode === 'partner' ? makePartners([...this.players.keys()]) : [],
       subs: [], merges: [], rejected: [], suggestions: [], groups: null, vote: null, lastVote: null, points: null, bonus: null,
     };
     this.phase = 'answering';
     this.clearTimers();
-    this.answerTimer = setTimeout(() => this.endAnswering(), this.settings.answerSeconds * 1000 + 400);
+    this.answerTimer = setTimeout(() => this.endAnswering(), seconds * 1000 + 400);
     this.changed();
   }
 
@@ -531,6 +551,7 @@ export class Room {
         answerCount: MODE_INFO[round.mode].answers,
         prompt: round.prompt,
         deadline: round.deadline,
+        seconds: round.seconds,
         lockedCount: active.filter((p) => p.locked).length,
         activeCount: active.length,
         partners: round.partners,

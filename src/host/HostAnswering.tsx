@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { MODE_INFO, type Mode, type RoomState } from '../../shared/types';
 import { Head } from '../components/Head';
-import { TimerRing } from '../components/ui';
+import { StyleChip, TimerRing } from '../components/ui';
 import { ProgressRing, RingArea, stillThinking } from './answering/ProgressRing';
 import { PlayerBar } from './answering/PlayerBar';
 import { Scene } from './answering/Scenes';
@@ -88,12 +88,13 @@ function PromptBanner({ room, seconds }: { room: RoomState; seconds: number }) {
           <span aria-hidden="true">{MODE_CHIP[round.mode]} </span>{count}
           {round.mode !== 'classic' && <span className="opacity-70"> · {MODE_INFO[round.mode].label}</span>}
         </span>
+        <StyleChip style={round.prompt.style} />
       </div>
       <h1 className="min-w-0 flex-1 text-center font-display font-bold leading-tight" style={{ fontSize: 'clamp(1.5rem, 3.1vw, 3.25rem)' }}>
         {round.prompt.text}
         {round.prompt.custom && <span className="mt-1 block text-base font-medium opacity-70">✏️ by {round.prompt.author}</span>}
       </h1>
-      <TimerRing seconds={seconds} total={room.settings.answerSeconds} size={92} />
+      <TimerRing seconds={seconds} total={round.seconds} size={92} />
     </div>
   );
 }

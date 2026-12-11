@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { COLOR_NAMES, COLORS, FACES, MAX_NAME_LENGTH, MIN_PLAYERS, MODE_INFO, type Face, type RoomState, type YouState } from '../../shared/types';
+import { COLOR_NAMES, COLORS, FACES, MAX_NAME_LENGTH, MIN_PLAYERS, MODE_INFO, STYLE_INFO, type Face, type RoomState, type YouState } from '../../shared/types';
 import { emit, forgetSession, savedToken, setSession } from '../lib/socket';
 import { resetGame, useGame } from '../lib/useGame';
 import { Head } from '../components/Head';
@@ -262,7 +262,7 @@ function PlayerLobby({ room, you, act }: { room: RoomState; you: YouState; act: 
       </div>
       <div className="panel w-full p-4 text-left text-sm">
         <div className="font-semibold">
-          {mode === 'random' ? '🎲 Mixed modes' : <ModeBadge mode={mode} />} · {room.settings.rounds} rounds · {room.settings.answerSeconds}s to answer
+          {mode === 'random' ? '🎲 Mixed modes' : <ModeBadge mode={mode} />} · {room.settings.rounds} rounds · {room.settings.answerSeconds}s to answer{room.settings.questions !== 'mix' && ` · ${STYLE_INFO[room.settings.questions].emoji} ${STYLE_INFO[room.settings.questions].label} only`}
         </div>
         <div className="mt-1 opacity-70">
           {mode === 'random' ? 'Every round could be Classic, Single Shot, Rapid Five or Find Your Partner.' : MODE_INFO[mode].blurb}

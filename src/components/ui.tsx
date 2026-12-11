@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { MODE_INFO, type Mode, type Prompt, type PublicPlayer } from '../../shared/types';
+import { MODE_INFO, STYLE_INFO, type Mode, type Prompt, type PromptStyle, type PublicPlayer } from '../../shared/types';
 import { Head } from './Head';
 import { isMuted, setMuted } from '../lib/sound';
 
@@ -40,6 +40,18 @@ export function ModeBadge({ mode, className = '' }: { mode: Mode; className?: st
 }
 
 /** "NAME 3" + the prompt text. */
+/** ⚡ Quick-fire / 🧠 Think-alike chip. Custom prompts have no style and show nothing. */
+export function StyleChip({ style, className = '' }: { style?: PromptStyle; className?: string }) {
+  if (!style) return null;
+  const info = STYLE_INFO[style];
+  return (
+    <span title={info.blurb}
+      className={`inline-flex items-center gap-1 rounded-full border-2 px-3 py-0.5 text-sm font-bold tracking-wider ${style === 'quick' ? 'border-sky/60 bg-sky/20 text-sky' : 'border-grape/60 bg-grape/25 text-[#d9c2ff]'} ${className}`}>
+      <span aria-hidden="true">{info.emoji}</span>{info.label.toUpperCase()}
+    </span>
+  );
+}
+
 export function PromptText({ prompt, answerCount, big }: { prompt: Prompt; answerCount: number; big?: boolean }) {
   const lead = prompt.kind === 'one' ? 'One answer' : `Name ${answerCount}`;
   return (
