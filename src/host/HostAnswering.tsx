@@ -4,6 +4,7 @@ import { Head } from '../components/Head';
 import { TimerRing } from '../components/ui';
 import { ProgressRing, RingArea, stillThinking } from './answering/ProgressRing';
 import { PlayerBar } from './answering/PlayerBar';
+import { Scene } from './answering/Scenes';
 import { useCountdown } from '../lib/useGame';
 import { sfx } from '../lib/sound';
 import type { HostAct } from './HostApp';
@@ -23,7 +24,9 @@ export default function HostAnswering({ room, offset, act }: { room: RoomState; 
   }, [round.lockedCount]);
 
   return (
-    <div className="flex h-full flex-col items-center justify-between gap-3 px-6 pb-5 pt-3">
+    <>
+    <Scene category={round.prompt.category} />
+    <div className="relative z-10 flex h-full flex-col items-center justify-between gap-3 px-6 pb-5 pt-3">
       <div className="flex w-full flex-col items-center gap-2">
         <PromptBanner room={room} seconds={seconds} />
         <RoundDots current={round.number} total={room.settings.rounds} />
@@ -60,6 +63,7 @@ export default function HostAnswering({ room, offset, act }: { room: RoomState; 
       <PlayerBar players={room.players} />
       <HostMenu act={act} />
     </div>
+    </>
   );
 }
 
