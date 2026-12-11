@@ -67,7 +67,7 @@ export const POWER = { jinxBonus: 2, bankerWin: 2, bankerLoss: 1 };
 export const POWER_INFO: Record<PowerId, { label: string; emoji: string; blurb: string }> = {
   allIn: { label: 'All in', emoji: '🎯', blurb: 'Double your answer points this round.' },
   jinx: { label: 'Jinx', emoji: '🧿', blurb: `Pick a friend. If they match nobody this round, you get +${POWER.jinxBonus}.` },
-  banker: { label: 'Banker', emoji: '🔒', blurb: `Bank one answer: +${POWER.bankerWin} if someone matches it, −${POWER.bankerLoss} if nobody does.` },
+  banker: { label: 'Banker', emoji: '💰', blurb: `Bank one answer: +${POWER.bankerWin} if someone matches it, −${POWER.bankerLoss} if nobody does.` },
 };
 /** What a player has lined up for this round (secret until answers close). */
 export interface PowerPicks {

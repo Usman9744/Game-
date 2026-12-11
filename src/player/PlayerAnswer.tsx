@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { MAX_ANSWER_LENGTH, MODE_INFO, SCORING, type RoomState, type YouState } from '../../shared/types';
+import { MAX_ANSWER_LENGTH, MODE_INFO, SCORING, type PowerPicks, type RoomState, type YouState } from '../../shared/types';
 import { Head } from '../components/Head';
 import { DoubleChip, ModeBadge, PromptText, StyleChip, TimerBar } from '../components/ui';
 import { useCountdown } from '../lib/useGame';
 import { emit } from '../lib/socket';
 import { haptic } from '../lib/haptics';
 import type { PlayerAct } from './PlayerApp';
+import { PowerSummary, PowerTray } from './PowerTray';
 
 export default function PlayerAnswer({ room, you, offset, act }: { room: RoomState; you: YouState; offset: number; act: PlayerAct }) {
   const round = room.round!;
@@ -16,6 +17,15 @@ export default function PlayerAnswer({ room, you, offset, act }: { room: RoomSta
   const sendTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const partners = room.players.filter((p) => you.partnerIds.includes(p.id));
   const filled = draft.filter((a) => a.trim()).length;
+  const [picks, setPicks] = useState<PowerPicks>(you.picks);
+  const friends = room.players.filter((p) => p.id !== you.id);
+  const canBank = you.powersLeft.includes('banker');
+
+  const choose = (next: PowerPicks) => {
+    setPicks(next);
+    haptic(15);
+    void act('powers:set', next).then((ok) => { if (!ok) setPicks(you.picks); });
+  };
 
   useEffect(() => { if (!you.locked) inputs.current[0]?.focus(); }, [you.locked]);
   useEffect(() => () => clearTimeout(sendTimer.current), []);
@@ -25,6 +35,7 @@ export default function PlayerAnswer({ room, you, offset, act }: { room: RoomSta
     const next = [...draft];
     next[i] = value.slice(0, MAX_ANSWER_LENGTH);
     setDraft(next);
+    if (picks.banker === i && !next[i].trim()) choose({ ...picks, banker: null });
     clearTimeout(sendTimer.current);
     sendTimer.current = setTimeout(() => void emit('answers:update', { answers: next }).catch(() => {}), 250);
   };
@@ -77,6 +88,7 @@ export default function PlayerAnswer({ room, you, offset, act }: { room: RoomSta
             {draft.filter((a) => a.trim()).map((a, i) => (
               <div key={i} className="rounded-xl bg-white/60 px-3 py-2 text-lg font-semibold">{a}</div>
             ))}
+            <PowerSummary picks={picks} friends={friends} draft={draft} className="mt-1" />
           </div>
           <button className="btn btn-cream" onClick={() => act('answers:lock', { locked: false })}>✏️ Edit answers</button>
           <div className="text-center text-sm opacity-70">{round.lockedCount}/{round.activeCount} players locked in</div>
@@ -88,7 +100,7 @@ export default function PlayerAnswer({ room, you, offset, act }: { room: RoomSta
               <span aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 font-display text-lg font-bold text-ink/40">{i + 1}</span>
               <input
                 ref={(el) => { inputs.current[i] = el; }}
-                className="input pl-9"
+                className={`input pl-9 ${canBank ? 'pr-12' : ''} ${picks.banker === i ? '!border-sun ring-4 ring-sun/50' : ''}`}
                 value={value}
                 maxLength={MAX_ANSWER_LENGTH}
                 aria-label={n === 1 ? `Your answer: ${round.prompt.text}` : `Answer ${i + 1} of ${n}: ${round.prompt.text}`}
@@ -103,8 +115,22 @@ export default function PlayerAnswer({ room, you, offset, act }: { room: RoomSta
                   }
                 }}
               />
+              {canBank && value.trim() && (
+                <button
+                  type="button"
+                  aria-label={picks.banker === i ? `Unbank “${value}”` : `Bank “${value}”`}
+                  aria-pressed={picks.banker === i}
+                  onClick={() => choose({ ...picks, banker: picks.banker === i ? null : i })}
+                  className={`absolute right-1.5 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-xl text-lg transition ${
+                    picks.banker === i ? 'bg-sun' : 'opacity-40 grayscale'
+                  }`}
+                >💰</button>
+              )}
             </div>
           ))}
+          {you.powersLeft.length > 0 && (
+            <PowerTray picks={picks} left={you.powersLeft} friends={friends} draft={draft} onChange={choose} />
+          )}
           <button className="btn btn-pink mt-2 py-4 text-2xl" disabled={filled === 0}>
             Lock in {filled < n && filled > 0 ? `(${filled}/${n})` : ''} 🔒
           </button>
