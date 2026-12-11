@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { MODE_INFO, type Mode, type RoomState } from '../../shared/types';
 import { Head } from '../components/Head';
-import { StyleChip, TimerRing } from '../components/ui';
+import { DoubleChip, StyleChip, TimerRing, prefersReducedMotion } from '../components/ui';
 import { ProgressRing, RingArea, stillThinking } from './answering/ProgressRing';
 import { PlayerBar } from './answering/PlayerBar';
 import { Scene } from './answering/Scenes';
@@ -29,7 +29,7 @@ export default function HostAnswering({ room, offset, act }: { room: RoomState; 
     <div className="relative z-10 flex h-full flex-col items-center justify-between gap-3 px-6 pb-5 pt-3">
       <div className="flex w-full flex-col items-center gap-2">
         <PromptBanner room={room} seconds={seconds} />
-        <RoundDots current={round.number} total={room.settings.rounds} />
+        <RoundDots current={round.number} total={room.settings.rounds} doubleLast={room.settings.doubleFinal} />
         {round.mode === 'partner' && round.partners.length > 0 && (
           <div className="flex flex-wrap justify-center gap-2">
             {round.partners.map((team) => (
@@ -63,6 +63,7 @@ export default function HostAnswering({ room, offset, act }: { room: RoomState; 
       <PlayerBar players={room.players} />
       <HostMenu act={act} />
     </div>
+    {round.double && <DoubleIntro roundKey={`${round.number}-${round.prompt.id}`} />}
     </>
   );
 }
@@ -89,6 +90,7 @@ function PromptBanner({ room, seconds }: { room: RoomState; seconds: number }) {
           {round.mode !== 'classic' && <span className="opacity-70"> · {MODE_INFO[round.mode].label}</span>}
         </span>
         <StyleChip style={round.prompt.style} />
+        {round.double && <DoubleChip />}
       </div>
       <h1 className="min-w-0 flex-1 text-center font-display font-bold leading-tight" style={{ fontSize: 'clamp(1.5rem, 3.1vw, 3.25rem)' }}>
         {round.prompt.text}
@@ -100,17 +102,42 @@ function PromptBanner({ room, seconds }: { room: RoomState; seconds: number }) {
 }
 
 /** One dot per round; the current round is a wider pill. */
-function RoundDots({ current, total }: { current: number; total: number }) {
+function RoundDots({ current, total, doubleLast }: { current: number; total: number; doubleLast: boolean }) {
   return (
-    <div className="flex items-center gap-2" role="img" aria-label={`Round ${current} of ${total}`}>
+    <div className="flex items-center gap-2" role="img"
+      aria-label={`Round ${current} of ${total}${doubleLast && total > 1 ? ', the last round is double points' : ''}`}>
       {Array.from({ length: total }, (_, i) => {
         const n = i + 1;
+        const double = doubleLast && total > 1 && n === total;
         return (
-          <span key={n} className={`h-3 rounded-full transition-all ${
-            n === current ? 'w-8 bg-sun' : n < current ? 'w-3 bg-bubble' : 'w-3 bg-white/20'
-          }`} />
+          <span key={n} className="flex items-center gap-1">
+            <span className={`h-3 rounded-full transition-all ${
+              n === current ? 'w-8 bg-sun' : n < current ? 'w-3 bg-bubble' : 'w-3 bg-white/20'
+            }`} />
+            {double && <span aria-hidden="true" className="text-xs font-bold text-bubble">×2</span>}
+          </span>
         );
       })}
+    </div>
+  );
+}
+
+/** Big "final round, double points" card for the first moments of the last round. */
+function DoubleIntro({ roundKey }: { roundKey: string }) {
+  const [show, setShow] = useState(true);
+  useEffect(() => {
+    setShow(true);
+    const t = setTimeout(() => setShow(false), prefersReducedMotion() ? 1800 : 2600);
+    return () => clearTimeout(t);
+  }, [roundKey]);
+  if (!show) return null;
+  return (
+    <div className="pointer-events-none absolute inset-0 z-30 grid place-items-center bg-night/40" role="status">
+      <div className="anim-slam card !bg-bubble px-12 py-6 text-center">
+        <div className="text-xl font-bold uppercase tracking-[0.3em]">Final round</div>
+        <div className="font-display text-6xl font-bold">×2 DOUBLE POINTS</div>
+        <div className="mt-1 text-lg font-semibold">Every answer is worth twice as much!</div>
+      </div>
     </div>
   );
 }

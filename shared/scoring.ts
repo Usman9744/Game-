@@ -66,14 +66,15 @@ export interface Submission {
   answers: string[];
 }
 
-export function pointsForPile(size: number, mode: Mode): number {
+/** Points each player in a pile of `size` gets. `multiplier` is 2 in a double-points final round. */
+export function pointsForPile(size: number, mode: Mode, multiplier = 1): number {
   if (size < 2) return 0;
   const base = size * SCORING.perPlayerInPile;
-  return mode === 'single' ? base * SCORING.singleShotMultiplier : base;
+  return (mode === 'single' ? base * SCORING.singleShotMultiplier : base) * multiplier;
 }
 
 /** Group every submitted answer into piles. A player counts at most once per pile. */
-export function buildGroups(subs: Submission[], merges: Array<[string, string]>, mode: Mode): AnswerGroup[] {
+export function buildGroups(subs: Submission[], merges: Array<[string, string]>, mode: Mode, multiplier = 1): AnswerGroup[] {
   const uf = new Merges(merges);
   const piles = new Map<string, { members: GroupMember[]; variants: Map<string, number>; raws: Map<string, number> }>();
 
@@ -108,7 +109,7 @@ export function buildGroups(subs: Submission[], merges: Array<[string, string]>,
       label,
       variants: [...pile.variants.keys()],
       members: pile.members,
-      points: pointsForPile(pile.members.length, mode),
+      points: pointsForPile(pile.members.length, mode, multiplier),
     });
   }
   groups.sort((a, b) => b.members.length - a.members.length || a.label.localeCompare(b.label));

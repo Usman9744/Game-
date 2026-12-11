@@ -47,6 +47,7 @@ interface Round {
   prompt: Prompt;
   deadline: number | null;
   seconds: number;
+  double: boolean;
   partners: string[][];
   subs: Submission[];
   merges: Array<[string, string]>;
@@ -73,7 +74,7 @@ export class Room {
   lastActivity = Date.now();
 
   phase: Phase = 'lobby';
-  settings: Settings = { rounds: 6, answerSeconds: 60, mode: 'random', questions: 'mix', packs: [...PACK_IDS], combos: true };
+  settings: Settings = { rounds: 6, answerSeconds: 60, mode: 'random', questions: 'mix', packs: [...PACK_IDS], combos: true, doubleFinal: true };
   private players = new Map<string, Player>(); // insertion order = join order
   private round: Round | null = null;
   private customQueue: Prompt[] = [];
@@ -221,6 +222,7 @@ export class Room {
     if (patch.mode !== undefined && (patch.mode === 'random' || patch.mode in MODE_INFO)) s.mode = patch.mode;
     if (patch.questions === 'mix' || patch.questions === 'quick' || patch.questions === 'think') s.questions = patch.questions;
     if (typeof patch.combos === 'boolean') s.combos = patch.combos;
+    if (typeof patch.doubleFinal === 'boolean') s.doubleFinal = patch.doubleFinal;
     if (Array.isArray(patch.packs)) {
       const packs = PACK_IDS.filter((id) => patch.packs!.includes(id));
       if (packs.length) s.packs = packs; // at least one pack stays on
@@ -316,6 +318,7 @@ export class Room {
     const seconds = roundSeconds(this.settings.answerSeconds, prompt.style, MODE_INFO[mode].answers);
     this.round = {
       number, mode, prompt, seconds,
+      double: this.settings.doubleFinal && this.settings.rounds > 1 && number === this.settings.rounds,
       deadline: Date.now() + seconds * 1000,
       partners: mode === 'partner' ? makePartners([...this.players.keys()]) : [],
       subs: [], merges: [], rejected: [], suggestions: [], groups: null, vote: null, lastVote: null, points: null, bonus: null, combos: null,
@@ -495,7 +498,7 @@ export class Room {
   }
 
   private regroup(round: Round) {
-    round.groups = buildGroups(round.subs, round.merges, round.mode);
+    round.groups = buildGroups(round.subs, round.merges, round.mode, round.double ? 2 : 1);
     round.suggestions = suggestMerges(round.groups, round.rejected);
   }
 
@@ -586,6 +589,7 @@ export class Room {
         prompt: round.prompt,
         deadline: round.deadline,
         seconds: round.seconds,
+        double: round.double,
         lockedCount: active.filter((p) => p.locked).length,
         activeCount: active.length,
         partners: round.partners,

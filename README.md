@@ -179,11 +179,16 @@ and set `PUBLIC_URL` to the deployed URL. Rooms live in memory, so run a single 
 | Find Your Partner: you and your partner share an answer | **+3** each, per shared answer |
 | 🔥 **Streak:** you and the same player share an answer 2, 3, 4+ rounds in a row | **+1**, **+2**, then **+3** each (capped) |
 | 🐝 **Hive mind:** you matched the most answers this round (no award on a tie) | **+1** |
+| ×2 **Double final round:** the last round of the game | pile points **× 2** |
 
 A player counts once per pile, so writing "pizza" twice doesn't double-dip. A round where a pair
 shares nothing breaks their streak. Streaks and hive mind show on the TV and phones after scoring,
 and **🔥 Combo bonuses** in the lobby turns them off. The caps keep two friends on a streak from
 running away from the third.
+
+The **double final round** (on by default, switch it off in the lobby) gives whoever is behind a
+last chance. The TV announces it when the round starts. Only pile points are doubled; streak and
+hive-mind bonuses aren't.
 
 **Matching rules:** answers match automatically when they're the same **ignoring capitals, spaces,
 accents and punctuation**: `Pizza!` = `pizza`, `Café` = `cafe`, `Spider-Man` = `spiderman`,

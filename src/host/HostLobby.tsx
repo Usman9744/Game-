@@ -149,6 +149,14 @@ export default function HostLobby({ room, act, joinUrl, joinBase, showToast }: P
                 <span className="font-semibold">Combo bonuses</span>
                 <span aria-hidden="true" className={`grid h-5 w-5 place-items-center rounded-full text-xs font-bold ${settings.combos ? 'bg-bubble text-ink' : 'bg-white/15'}`}>{settings.combos ? '✓' : ''}</span>
               </button>
+              <button title="The last round's answers are worth double, so whoever is behind still has a chance."
+                onClick={() => act('settings:update', { doubleFinal: !settings.doubleFinal })}
+                aria-pressed={settings.doubleFinal}
+                className={`flex items-center gap-2 rounded-2xl border-[3px] px-3 py-1.5 transition ${settings.doubleFinal ? 'border-bubble bg-bubble/15' : 'border-white/10 bg-white/5 opacity-70 hover:bg-white/10'}`}>
+                <span className="font-display text-lg font-bold text-bubble" aria-hidden="true">×2</span>
+                <span className="font-semibold">Double final round</span>
+                <span aria-hidden="true" className={`grid h-5 w-5 place-items-center rounded-full text-xs font-bold ${settings.doubleFinal ? 'bg-bubble text-ink' : 'bg-white/15'}`}>{settings.doubleFinal ? '✓' : ''}</span>
+              </button>
             </div>
           </div>
           <div className="flex gap-4 xl:flex-col">

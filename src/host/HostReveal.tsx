@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { SCORING, VOTE_SECONDS, type AnswerGroup, type PublicPlayer, type RoomState } from '../../shared/types';
 import { Head } from '../components/Head';
-import { ModeBadge, PromptText, TimerRing, prefersReducedMotion } from '../components/ui';
+import { DoubleChip, ModeBadge, PromptText, TimerRing, prefersReducedMotion } from '../components/ui';
 import { useCountdown } from '../lib/useGame';
 import { sfx } from '../lib/sound';
 import type { HostAct } from './HostApp';
@@ -102,7 +102,10 @@ export default function HostReveal({ room, offset, act }: { room: RoomState; off
         <div className="min-w-0 flex-1 [&_div:nth-child(2)]:text-4xl compact:order-3 compact:basis-full compact:[&_div:nth-child(2)]:text-3xl">
           <PromptText prompt={round.prompt} answerCount={round.answerCount} />
         </div>
-        <ModeBadge mode={round.mode} className="text-lg compact:text-base" />
+        <div className="flex items-center gap-2">
+          {round.double && <DoubleChip />}
+          <ModeBadge mode={round.mode} className="text-lg compact:text-base" />
+        </div>
       </div>
 
       {/* Heads row: answers fly out of these */}

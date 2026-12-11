@@ -55,6 +55,8 @@ export interface Settings {
   packs: PackId[];
   /** Streak and hive-mind bonuses on or off. */
   combos: boolean;
+  /** The last round's answers are worth double. */
+  doubleFinal: boolean;
 }
 
 /** An end-of-game title. A pair award (duo, streak) names two players; others name one or more tied players. */
@@ -178,6 +180,8 @@ export interface RoundPublic {
   deadline: number | null;
   /** Length of this round's answer timer (quick-fire rounds are shorter). */
   seconds: number;
+  /** Double-points final round: every pile is worth twice as much. */
+  double: boolean;
   lockedCount: number;
   activeCount: number;
   /** Pairs (or a trio) of player ids for partner rounds. */

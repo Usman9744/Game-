@@ -52,6 +52,16 @@ export function StyleChip({ style, className = '' }: { style?: PromptStyle; clas
   );
 }
 
+/** "×2 Double points" chip for the final round. */
+export function DoubleChip({ className = '' }: { className?: string }) {
+  return (
+    <span title="Final round: every answer is worth double"
+      className={`anim-pop inline-flex items-center gap-1 rounded-full border-2 border-ink bg-bubble px-3 py-0.5 text-sm font-bold tracking-wider text-ink ${className}`}>
+      ×2 DOUBLE POINTS
+    </span>
+  );
+}
+
 export function PromptText({ prompt, answerCount, big }: { prompt: Prompt; answerCount: number; big?: boolean }) {
   const lead = prompt.kind === 'one' ? 'One answer' : `Name ${answerCount}`;
   return (
