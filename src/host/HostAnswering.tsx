@@ -3,6 +3,7 @@ import { MODE_INFO, type Mode, type RoomState } from '../../shared/types';
 import { Head } from '../components/Head';
 import { TimerRing } from '../components/ui';
 import { ProgressRing, RingArea, stillThinking } from './answering/ProgressRing';
+import { PlayerBar } from './answering/PlayerBar';
 import { useCountdown } from '../lib/useGame';
 import { sfx } from '../lib/sound';
 import type { HostAct } from './HostApp';
@@ -56,20 +57,7 @@ export default function HostAnswering({ room, offset, act }: { room: RoomState; 
         </div>
       </div>
 
-      <div className="flex w-full flex-col items-center gap-4">
-        <div className="flex flex-wrap justify-center gap-5 pt-6">
-          {room.players.map((p, i) => (
-            <div key={p.id} className="relative flex w-24 flex-col items-center gap-1">
-              <div className={`absolute -top-7 rounded-full px-2 py-0.5 text-sm font-bold ${p.locked ? 'anim-pop bg-mint text-ink' : 'bg-white/15'}`}>
-                {p.locked ? '✓ locked' : p.hasAnswers ? '✍️' : '💭'}
-              </div>
-              <Head color={p.color} face={p.face} size={72} crown={p.isVip} dim={!p.connected}
-                className={p.locked ? '' : 'anim-bob'} style={{ animationDelay: `${i * 0.17}s` }} />
-              <div className="w-full truncate text-center font-semibold">{p.name}</div>
-            </div>
-          ))}
-        </div>
-      </div>
+      <PlayerBar players={room.players} />
       <HostMenu act={act} />
     </div>
   );
