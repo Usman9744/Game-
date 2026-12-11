@@ -56,7 +56,13 @@ export interface PublicPlayer {
   locked: boolean;
   /** Has submitted at least one non-empty answer this round. */
   hasAnswers: boolean;
+  /** Answering-phase status for the TV: nothing yet, typing right now, has answers, locked in. */
+  status: PlayerStatus;
 }
+
+export type PlayerStatus = 'idle' | 'typing' | 'written' | 'locked';
+/** How long after the last keystroke a player still counts as "typing". */
+export const TYPING_WINDOW_MS = 3000;
 
 export interface Prompt {
   id: string;

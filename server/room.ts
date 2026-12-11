@@ -4,9 +4,9 @@ import { buildGroups, cleanAnswer, makePartners, Merges, normalizeAnswer, scoreR
 import { suggestMerges } from '../shared/suggest';
 import {
   COLORS, FACES, MAX_ANSWER_LENGTH, MAX_NAME_LENGTH, MAX_PLAYERS, MIN_PLAYERS, MODE_INFO,
-  MAX_MERGE_PILES, OBJECTIONS_PER_ROUND, VOTE_SECONDS,
+  MAX_MERGE_PILES, OBJECTIONS_PER_ROUND, TYPING_WINDOW_MS, VOTE_SECONDS,
   type AnswerGroup, type Face, type MergeSuggestion, type VoteKind, type Mode, type Phase, type Prompt, type PromptKind,
-  type PublicPlayer, type RoomState, type Settings, type VoteResult, type YouState,
+  type PlayerStatus, type PublicPlayer, type RoomState, type Settings, type VoteResult, type YouState,
 } from '../shared/types';
 
 export class GameError extends Error {}
@@ -23,6 +23,8 @@ interface Player {
   answers: string[];
   locked: boolean;
   objectionsUsed: number;
+  /** When this player last changed their draft answers (for the "typing…" indicator). */
+  lastTypedAt: number;
   hasVoted: boolean;
 }
 
@@ -74,6 +76,7 @@ export class Room {
   private usedPromptIds = new Set<string>();
   private answerTimer: NodeJS.Timeout | null = null;
   private voteTimer: NodeJS.Timeout | null = null;
+  private typingTimers = new Map<string, NodeJS.Timeout>();
 
   constructor(code: string, private readonly onChange: (room: Room) => void) {
     this.code = code;
@@ -157,6 +160,7 @@ export class Room {
       locked: false,
       objectionsUsed: 0,
       hasVoted: false,
+      lastTypedAt: 0,
     };
     this.players.set(player.id, player);
     this.changed();
@@ -172,7 +176,7 @@ export class Room {
       id: randomUUID().slice(0, 8), token: '', name,
       color: COLORS.find((c) => !usedColors.has(c)) ?? pick(COLORS),
       face: pick(FACES), score: 0, isBot: true, socketIds: new Set(),
-      answers: [], locked: true, objectionsUsed: 0, hasVoted: false,
+      answers: [], locked: true, objectionsUsed: 0, hasVoted: false, lastTypedAt: 0,
     };
     this.players.set(bot.id, bot);
     this.changed();
@@ -265,6 +269,7 @@ export class Room {
     for (const p of this.players.values()) {
       p.answers = [];
       p.locked = p.isBot;
+      p.lastTypedAt = 0;
       p.objectionsUsed = 0;
       p.hasVoted = false;
     }
@@ -286,9 +291,24 @@ export class Room {
     if (p.locked) return;
     const count = MODE_INFO[this.round.mode].answers;
     const list = Array.isArray(answers) ? answers : [];
-    const hadAnswers = p.answers.some(Boolean);
-    p.answers = Array.from({ length: count }, (_, i) => cleanAnswer(String(list[i] ?? ''), MAX_ANSWER_LENGTH));
-    if (hadAnswers !== p.answers.some(Boolean)) this.changed();
+    const next = Array.from({ length: count }, (_, i) => cleanAnswer(String(list[i] ?? ''), MAX_ANSWER_LENGTH));
+    if (next.join('\u0000') === p.answers.join('\u0000')) return;
+    const before = this.statusOf(p);
+    p.answers = next;
+    p.lastTypedAt = Date.now();
+    // Only broadcast when the visible status changes: once when typing starts, once when it stops.
+    if (this.statusOf(p) !== before) this.changed();
+    clearTimeout(this.typingTimers.get(p.id));
+    this.typingTimers.set(p.id, setTimeout(() => {
+      this.typingTimers.delete(p.id);
+      if (this.phase === 'answering') this.changed();
+    }, TYPING_WINDOW_MS + 50));
+  }
+
+  private statusOf(p: Player): PlayerStatus {
+    if (p.isBot || p.locked) return 'locked';
+    if (Date.now() - p.lastTypedAt < TYPING_WINDOW_MS) return 'typing';
+    return p.answers.some(Boolean) ? 'written' : 'idle';
   }
 
   setLocked(playerId: string | null, locked: boolean, answers?: unknown) {
@@ -481,6 +501,8 @@ export class Room {
     if (this.answerTimer) clearTimeout(this.answerTimer);
     if (this.voteTimer) clearTimeout(this.voteTimer);
     this.answerTimer = this.voteTimer = null;
+    for (const t of this.typingTimers.values()) clearTimeout(t);
+    this.typingTimers.clear();
   }
 
   // ---------- views ----------
@@ -492,6 +514,7 @@ export class Room {
       id: p.id, name: p.name, color: p.color, face: p.face, score: p.score,
       connected: this.connected(p), isBot: p.isBot, isVip: p.id === vip,
       locked: p.locked, hasAnswers: p.isBot || p.answers.some(Boolean),
+      status: this.phase === 'answering' ? this.statusOf(p) : 'idle',
     }));
     const active = players.filter((p) => p.connected);
     return {
