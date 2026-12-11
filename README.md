@@ -103,6 +103,9 @@ npm run start:https  # same, over HTTPS
 - a mid-round refresh keeps your typed answers
 - reduced motion turns off the reveal animation
 - buttons and inputs have accessible names; screen-reader announcements are present
+- the answering screen shows each player as Thinking, Typing, Writing or Done, with the right caption
+- the answering screen draws a backdrop scene that never blocks the host controls
+- the TV goes in and out of fullscreen with the button and the F key
 
 Set `PORT=4000` to change the port.
 
@@ -201,8 +204,13 @@ header). Custom prompts go to the front of the queue. Tick *Single answer only* 
 
 ### Host controls
 
-- **TV:** Start, Skip prompt, End timer now, Score it, Next round. Keyboard: **Enter / Space / →**
-  advances during review and results.
+- **TV:** Start, Skip prompt, End timer now (in the **⋯** menu in the corner while players answer),
+  Score it, Next round. Keyboard: **Enter / Space / →** advances during review and results.
+- **Fullscreen:** the ⛶ button next to the sound button, or press **F** on the TV. (Some browsers,
+  such as Safari on iPhone, have no fullscreen; the button is hidden there.)
+- **While players answer** the TV shows an illustrated scene for the prompt's category, a ring that
+  fills as players lock in, who is still thinking, and a pill above each player: 💭 Thinking,
+  typing dots, ✍️ Writing (has typed, hasn't locked in) or ✓ Done. Answers themselves stay secret.
 - **👑 VIP:** the first connected player gets a crown and can start and advance the game from their
   phone, which is useful when the TV is across the room or you're playing remotely.
 - Hover over a player in the lobby and click ✕ to remove them.

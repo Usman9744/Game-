@@ -444,7 +444,7 @@ export const SCENE_CATEGORIES = Object.keys(SCENES);
 export function Scene({ category }: { category: string }) {
   const Draw = SCENES[category] ?? Notebook;
   return (
-    <svg key={category} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMax slice"
+    <svg key={category} data-scene={SCENES[category] ? category : 'Notebook'} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMax slice"
       className="pointer-events-none absolute inset-0 h-full w-full animate-[fade-in_.8s_ease-out]" aria-hidden="true">
       <Draw />
     </svg>
