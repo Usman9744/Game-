@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
-import { answer, joinPlayer, openHost, startGame } from './helpers';
+import { joinPlayer, openHost, startGame } from './helpers';
 
-test('power-ups: All in, Jinx and Banker are picked on the phone, revealed and scored', async ({ browser }) => {
+test('power-ups: one per round, picked on the phone, revealed and scored', async ({ browser }) => {
   const { tv, code } = await openHost(browser);
   const ada = await joinPlayer(browser, code, 'Ada');
   const ben = await joinPlayer(browser, code, 'Ben');
@@ -9,40 +9,51 @@ test('power-ups: All in, Jinx and Banker are picked on the phone, revealed and s
   await expect(tv.getByRole('button', { name: /Power-ups/ })).toHaveAttribute('aria-pressed', 'true');
   await startGame(tv);
 
-  // Ada writes her answers, then plays all three power-ups.
-  for (const [i, a] of ['pizza', 'taco', 'sushi'].entries()) {
-    await ada.getByRole('textbox', { name: new RegExp(`^Answer ${i + 1} of`) }).fill(a);
-  }
-  await ada.getByRole('button', { name: /All in/ }).click();
+  const write = async (phone: typeof ada, answers: string[]) => {
+    for (const [i, a] of answers.entries()) await phone.getByRole('textbox', { name: new RegExp(`^Answer ${i + 1} of`) }).fill(a);
+  };
+  const lock = async (phone: typeof ada) => {
+    await phone.getByRole('button', { name: /Lock in/ }).click();
+    await expect(phone.getByText('Locked in!')).toBeVisible();
+  };
+
+  // Ada picks Jinx, changes her mind to All in: only one stays picked.
+  await write(ada, ['pizza', 'taco', 'sushi']);
   await ada.getByRole('button', { name: /Jinx/ }).click();
-  await ada.getByRole('radio', { name: /Cleo/ }).click();
-  await ada.getByRole('button', { name: 'Bank “pizza”' }).click();
-  await expect(ada.getByText('Jinxing Cleo: +2 if they match nobody')).toBeVisible();
-  await ada.getByRole('button', { name: /Lock in/ }).click();
-  await expect(ada.getByText('Banked “pizza”: +2 if matched, −1 if not')).toBeVisible();
+  await ada.getByRole('button', { name: /All in/ }).click();
+  await expect(ada.getByRole('button', { name: /All in/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(ada.getByRole('button', { name: /Jinx/ })).toHaveAttribute('aria-pressed', 'false');
+  await lock(ada);
+
+  await write(ben, ['pizza', 'taco', 'nachos']);
+  await ben.getByRole('button', { name: /Jinx/ }).click();
+  await ben.getByRole('radio', { name: /Cleo/ }).click();
+  await expect(ben.getByText('Jinxing Cleo: +2 if they match nobody')).toBeVisible();
+  await lock(ben);
 
   // Picks stay secret until answers close.
   await expect(tv.getByRole('region', { name: 'Power plays' })).toHaveCount(0);
-  await answer(ben, ['pizza', 'taco', 'nachos']);
-  await answer(cleo, ['kale', 'tofu', 'soup']);
+  await write(cleo, ['kale', 'tofu', 'soup']);
+  await cleo.getByRole('button', { name: 'Bank “kale”' }).click();
+  await lock(cleo);
+  await expect(cleo.getByText('Banked “kale”: +2 if matched, −1 if not')).toBeVisible();
 
   const strip = tv.getByRole('region', { name: 'Power plays' });
   await expect(strip).toContainText('Ada is all in');
-  await expect(strip).toContainText('Ada jinxed Cleo');
-  await expect(strip).toContainText('Ada banked “pizza”');
+  await expect(strip).toContainText('Ben jinxed Cleo');
+  await expect(strip).toContainText('Cleo banked “kale”');
 
-  // Piles 2 + 2, All in +4, Jinx +2 (Cleo matched nobody), Banker +2.
   await tv.getByRole('button', { name: /Score it!/ }).click();
-  const results = tv.getByRole('region', { name: 'Power-ups' });
-  await expect(results).toContainText('Cleo matched nobody!');
-  await expect(ada.getByText('+12', { exact: true })).toBeVisible();
-  await expect(cleo.getByText(/Ada jinxed you… and it worked/)).toBeVisible();
+  await expect(tv.getByRole('region', { name: 'Power-ups' })).toContainText('Cleo matched nobody!');
+  await expect(ada.getByText('+8', { exact: true })).toBeVisible(); // piles 2 + 2, All in +4
+  await expect(ben.getByText('+6', { exact: true })).toBeVisible(); // piles 2 + 2, Jinx +2
+  await expect(cleo.getByText('−1', { exact: true }).first()).toBeVisible(); // the bank bounced
+  await expect(cleo.getByText(/Ben jinxed you… and it worked/)).toBeVisible();
 
-  // Next round: Ada has used all three so her tray is gone; Ben still has his.
+  // Next round: Ada's All in is used up, the others are still there.
   await tv.getByRole('button', { name: /Next round/ }).click();
-  await expect(ben.getByRole('button', { name: /All in/ })).toBeEnabled();
-  await expect(ada.getByRole('textbox', { name: /^Answer 1 of/ })).toBeVisible();
-  await expect(ada.getByRole('region', { name: 'Power-ups' })).toHaveCount(0);
+  await expect(ada.getByRole('button', { name: /All in/ })).toBeDisabled();
+  await expect(ada.getByRole('button', { name: /Jinx/ })).toBeEnabled();
 });
 
 test('power-ups can be switched off in the lobby', async ({ browser }) => {

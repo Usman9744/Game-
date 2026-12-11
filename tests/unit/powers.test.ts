@@ -14,14 +14,14 @@ describe('scorePowers', () => {
   it('All in pays your answer points again', () => {
     // ana: tea (3 players) = 3, cake (2) = 2, x = 0
     expect(scorePowers(g, [play({ playerId: 'ana', power: 'allIn' })])[0].points).toBe(5);
-    // stacks with the double final round: piles are already worth double
-    expect(scorePowers(groups({ ana: ['tea'], bo: ['tea'], cy: ['x'] }, 2), [play({ playerId: 'ana', power: 'allIn' })])[0].points).toBe(4);
   });
 
   it('Jinx pays +2 only when the target matched nobody', () => {
     const lonely = groups({ ana: ['tea'], bo: ['tea'], cy: ['x'] });
     expect(scorePowers(lonely, [play({ playerId: 'ana', power: 'jinx', targetId: 'cy' })])[0].points).toBe(2);
     expect(scorePowers(lonely, [play({ playerId: 'cy', power: 'jinx', targetId: 'bo' })])[0].points).toBe(0);
+    // writing nothing counts as matching nobody
+    expect(scorePowers(lonely, [play({ playerId: 'ana', power: 'jinx', targetId: 'dan' })])[0].points).toBe(2);
   });
 
   it('Banker pays +2 when matched and costs 1 when not, matching spellings and aliases', () => {
@@ -31,6 +31,7 @@ describe('scorePowers', () => {
       play({ playerId: 'cy', power: 'banker', answer: 'Chaye' }),
     ]);
     expect([win.points, lose.points, alias.points]).toEqual([2, -1, 2]);
+    expect(scorePowers(g, [play({ playerId: 'ana', power: 'banker' })])[0].points).toBe(0); // nothing banked
   });
 });
 
@@ -51,19 +52,35 @@ describe('power-ups in a game', () => {
     r.endAnswering();
   };
 
-  it('everyone starts with all three, picks stay secret, and each is used once', () => {
+  it('everyone starts with all three, one per round, picks stay secret, and each is used once', () => {
     const id = setup();
     expect(room!.youState(id.Ana)!.powersLeft).toEqual(['allIn', 'jinx', 'banker']);
-    room!.setPowers(id.Ana, { allIn: true, jinx: id.Cy, banker: 0 });
+    expect(() => room!.setPowers(id.Ana, { allIn: true, jinx: id.Cy })).toThrow(/one power-up per round/);
+    room!.setPowers(id.Ana, { banker: 0 });
+    room!.setPowers(id.Ana, { allIn: true }); // changing your mind swaps it
+    room!.setPowers(id.Bo, { jinx: id.Cy });
     expect(room!.publicState().round!.powers).toEqual([]); // nothing public while answering
     answer(room!, id, { Ana: ['tea', 'cake', 'a'], Bo: ['tea', 'cake', 'b'], Cy: ['x', 'y', 'z'] });
-    expect(room!.publicState().round!.powers.map((p) => p.power)).toEqual(['allIn', 'jinx', 'banker']);
+    expect(room!.publicState().round!.powers.map((p) => p.power)).toEqual(['allIn', 'jinx']);
     room!.finishReview();
-    // piles: tea 2 + cake 2 = 4, all in +4, jinx on Cy (matched nobody) +2, banked "tea" +2
-    expect(room!.publicState().round!.pointsByPlayer![id.Ana]).toBe(12);
-    expect(room!.youState(id.Ana)!.powersLeft).toEqual([]);
+    const pts = room!.publicState().round!.pointsByPlayer!;
+    expect(pts[id.Ana]).toBe(4 + 4); // tea 2 + cake 2, all in +4
+    expect(pts[id.Bo]).toBe(4 + 2); // jinx on Cy, who matched nobody
+    expect(room!.youState(id.Ana)!.powersLeft).toEqual(['jinx', 'banker']);
     room!.next();
     expect(() => room!.setPowers(id.Ana, { allIn: true })).toThrow(/already used All in/);
+  });
+
+  it('All in is not allowed on the double final round', () => {
+    const id = setup({ rounds: 2, doubleFinal: true });
+    room!.setPowers(id.Ana, { allIn: true }); // fine in round 1
+    room!.setPowers(id.Ana, {});
+    answer(room!, id, { Ana: ['tea'], Bo: ['tea'], Cy: ['x'] });
+    room!.finishReview();
+    room!.next();
+    expect(room!.publicState().round!.double).toBe(true);
+    expect(() => room!.setPowers(id.Ana, { allIn: true })).toThrow(/already double/);
+    room!.setPowers(id.Ana, { jinx: id.Bo });
   });
 
   it('a failed bank can lose a point', () => {
@@ -74,14 +91,18 @@ describe('power-ups in a game', () => {
     expect(room!.publicState().round!.pointsByPlayer![id.Cy]).toBe(3 - 1);
   });
 
-  it('keeps power-ups for players who wrote nothing, and ignores a jinx on someone who wrote nothing', () => {
+  it('use it or lose it: a pick is spent when time runs out, even with no answers written', () => {
     const id = setup();
     room!.setPowers(id.Ana, { allIn: true });
     room!.setPowers(id.Bo, { jinx: id.Ana });
+    room!.setPowers(id.Cy, { banker: 2 });
     answer(room!, id, { Bo: ['tea'], Cy: ['tea'] });
-    expect(room!.publicState().round!.powers).toEqual([]);
-    expect(room!.youState(id.Ana)!.powersLeft).toHaveLength(3);
-    expect(room!.youState(id.Bo)!.powersLeft).toHaveLength(3);
+    room!.finishReview();
+    const plays = Object.fromEntries(room!.publicState().round!.powers.map((p) => [p.power, p.points]));
+    expect(plays).toEqual({ allIn: 0, jinx: 2, banker: 0 }); // Ana wrote nothing, so Bo's jinx lands
+    for (const name of ['Ana', 'Bo', 'Cy']) expect(room!.youState(id[name])!.powersLeft).toHaveLength(2);
+    room!.next();
+    expect(() => room!.setPowers(id.Ana, { allIn: true })).toThrow(/already used/);
   });
 
   it('rejects bad picks and is unavailable when switched off', () => {

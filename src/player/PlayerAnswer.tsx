@@ -6,7 +6,7 @@ import { useCountdown } from '../lib/useGame';
 import { emit } from '../lib/socket';
 import { haptic } from '../lib/haptics';
 import type { PlayerAct } from './PlayerApp';
-import { PowerSummary, PowerTray } from './PowerTray';
+import { NO_PICKS, PowerSummary, PowerTray } from './PowerTray';
 
 export default function PlayerAnswer({ room, you, offset, act }: { room: RoomState; you: YouState; offset: number; act: PlayerAct }) {
   const round = room.round!;
@@ -120,7 +120,7 @@ export default function PlayerAnswer({ room, you, offset, act }: { room: RoomSta
                   type="button"
                   aria-label={picks.banker === i ? `Unbank “${value}”` : `Bank “${value}”`}
                   aria-pressed={picks.banker === i}
-                  onClick={() => choose({ ...picks, banker: picks.banker === i ? null : i })}
+                  onClick={() => choose(picks.banker === i ? NO_PICKS : { ...NO_PICKS, banker: i })}
                   className={`absolute right-1.5 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-xl text-lg transition ${
                     picks.banker === i ? 'bg-sun' : 'opacity-40 grayscale'
                   }`}
@@ -129,7 +129,7 @@ export default function PlayerAnswer({ room, you, offset, act }: { room: RoomSta
             </div>
           ))}
           {you.powersLeft.length > 0 && (
-            <PowerTray picks={picks} left={you.powersLeft} friends={friends} draft={draft} onChange={choose} />
+            <PowerTray picks={picks} left={you.powersLeft} friends={friends} draft={draft} double={round.double} onChange={choose} />
           )}
           <button className="btn btn-pink mt-2 py-4 text-2xl" disabled={filled === 0}>
             Lock in {filled < n && filled > 0 ? `(${filled}/${n})` : ''} 🔒

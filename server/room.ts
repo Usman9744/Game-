@@ -372,8 +372,11 @@ export class Room {
     if (this.phase !== 'answering' || !this.round) throw new GameError('Power-ups can only be picked while answering.');
     const want = (input ?? {}) as Partial<PowerPicks>;
     const picks = noPicks();
+    const chosen = [!!want.allIn, want.jinx != null, want.banker != null].filter(Boolean).length;
+    if (chosen > 1) throw new GameError('Only one power-up per round.');
     if (want.allIn) {
       if (p.powersUsed.has('allIn')) throw new GameError('You already used All in.');
+      if (this.round.double) throw new GameError('This round is already double points. Save All in.');
       picks.allIn = true;
     }
     if (want.jinx != null) {
@@ -392,22 +395,23 @@ export class Room {
     this.changed();
   }
 
-  /** Turn everyone's picks into plays when answers close. Players who wrote nothing keep their power-ups. */
+  /**
+   * Turn everyone's picks into plays when answers close. Whatever is picked at that moment is used
+   * up, even if the player wrote nothing (so All in or an empty bank simply score 0).
+   */
   private playPowers(round: Round) {
     round.powers = [];
     if (!this.settings.powerUps) return;
-    const answered = new Set(round.subs.map((s) => s.playerId));
     for (const p of this.players.values()) {
       const { allIn, jinx, banker } = p.picks;
       p.picks = noPicks();
-      if (!answered.has(p.id)) continue;
       const play = (power: PowerId, extra: Partial<PowerPlay> = {}) => {
         p.powersUsed.add(power);
         round.powers.push({ playerId: p.id, power, points: null, ...extra });
       };
       if (allIn) play('allIn');
-      if (jinx && answered.has(jinx)) play('jinx', { targetId: jinx });
-      if (banker !== null && p.answers[banker]) play('banker', { answer: p.answers[banker] });
+      if (jinx) play('jinx', { targetId: jinx });
+      if (banker !== null) play('banker', p.answers[banker] ? { answer: p.answers[banker] } : {});
     }
   }
 

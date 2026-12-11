@@ -77,10 +77,10 @@ export default function PlayerResults({ room, you, act }: { room: RoomState; you
         {myPlays.map((play) => {
           const n = play.points ?? 0;
           const target = byId.get(play.targetId ?? '')?.name ?? 'them';
-          const title = play.power === 'allIn' ? 'All in' : play.power === 'jinx' ? `Jinxed ${target}` : `Banked “${play.answer}”`;
+          const title = play.power === 'allIn' ? 'All in' : play.power === 'jinx' ? `Jinxed ${target}` : play.answer ? `Banked “${play.answer}”` : 'Banked nothing';
           const note = play.power === 'allIn' ? (n > 0 ? 'answer points doubled' : 'nothing to double')
             : play.power === 'jinx' ? (n > 0 ? `${target} matched nobody!` : `${target} escaped`)
-            : n > 0 ? 'someone matched it' : 'nobody matched it';
+            : !play.answer ? 'wasted, no answer to bank' : n > 0 ? 'someone matched it' : 'nobody matched it';
           return (
             <div key={play.power} className="anim-pop flex items-center justify-between rounded-2xl bg-sun/15 px-4 py-2.5">
               <div className="min-w-0">

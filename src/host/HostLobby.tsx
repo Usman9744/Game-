@@ -157,7 +157,7 @@ export default function HostLobby({ room, act, joinUrl, joinBase, showToast }: P
                 <span className="font-semibold">Double final round</span>
                 <span aria-hidden="true" className={`grid h-5 w-5 place-items-center rounded-full text-xs font-bold ${settings.doubleFinal ? 'bg-bubble text-ink' : 'bg-white/15'}`}>{settings.doubleFinal ? '✓' : ''}</span>
               </button>
-              <button title="Everyone starts with one each: 🎯 All in (double your answer points), 🧿 Jinx (+2 if your pick matches nobody), 💰 Banker (+2 if your banked answer is matched, −1 if not)."
+              <button title="Everyone starts with one each, one per round: 🎯 All in (double your answer points), 🧿 Jinx (+2 if your pick matches nobody), 💰 Banker (+2 if your banked answer is matched, −1 if not)."
                 onClick={() => act('settings:update', { powerUps: !settings.powerUps })}
                 aria-pressed={settings.powerUps}
                 className={`flex items-center gap-2 rounded-2xl border-[3px] px-3 py-1.5 transition ${settings.powerUps ? 'border-bubble bg-bubble/15' : 'border-white/10 bg-white/5 opacity-70 hover:bg-white/10'}`}>

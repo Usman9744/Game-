@@ -69,7 +69,7 @@ export const POWER_INFO: Record<PowerId, { label: string; emoji: string; blurb: 
   jinx: { label: 'Jinx', emoji: '🧿', blurb: `Pick a friend. If they match nobody this round, you get +${POWER.jinxBonus}.` },
   banker: { label: 'Banker', emoji: '💰', blurb: `Bank one answer: +${POWER.bankerWin} if someone matches it, −${POWER.bankerLoss} if nobody does.` },
 };
-/** What a player has lined up for this round (secret until answers close). */
+/** What a player has lined up for this round (secret until answers close). At most one is set. */
 export interface PowerPicks {
   allIn: boolean;
   /** Player id to jinx. */
@@ -82,6 +82,7 @@ export interface PowerPlay {
   playerId: string;
   power: PowerId;
   targetId?: string;
+  /** The banked answer (missing if the player banked an empty box). */
   answer?: string;
   points: number | null;
 }

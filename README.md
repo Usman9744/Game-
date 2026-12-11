@@ -208,17 +208,19 @@ group votes.
 ### Power-ups
 
 With **🎯 Power-ups** on in the lobby (the default), everyone starts the game with one of each.
-Pick them secretly on your phone while answering; the TV reveals them with the answers.
+Pick **one per round**, secretly, on your phone while the answer timer is running; the TV reveals
+them with the answers.
 
 | Power-up | How | Payoff |
 |---|---|---|
-| 🎯 **All in** | Tap it | Your answer (pile) points count double this round. Stacks with the double final round |
+| 🎯 **All in** | Tap it | Your answer (pile) points count double this round. Not allowed on the double final round |
 | 🧿 **Jinx** | Tap it, then pick a friend | **+2** if they match nobody this round |
 | 💰 **Banker** | Tap 💰 next to one answer | **+2** if someone matches it, **−1** if nobody does |
 
-You can use more than one in the same round. A power-up is only used up when answers close, so
-changing your mind (or the host skipping the question) costs nothing. If you write nothing, you keep
-your power-ups, and a jinx on someone who wrote nothing doesn't count.
+**Use it or lose it:** you can swap or cancel your pick while the timer runs, but whatever is
+picked when answers close is used up, even if you wrote nothing (All in and an empty bank then
+score 0). A friend who writes nothing has matched nobody, so a jinx on them pays out. If the host
+skips the question, nothing is used up.
 
 ### Modes
 

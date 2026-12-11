@@ -328,7 +328,7 @@ function describePlay(play: PowerPlay, byId: Map<string, PublicPlayer>): string 
   const e = POWER_INFO[play.power].emoji;
   if (play.power === 'allIn') return `${e} ${name} is all in`;
   if (play.power === 'jinx') return `${e} ${name} jinxed ${byId.get(play.targetId ?? '')?.name ?? 'someone'}`;
-  return `${e} ${name} banked “${play.answer}”`;
+  return play.answer ? `${e} ${name} banked “${play.answer}”` : `${e} ${name} banked nothing`;
 }
 
 function outcome(play: PowerPlay, byId: Map<string, PublicPlayer>): string {
@@ -338,6 +338,7 @@ function outcome(play: PowerPlay, byId: Map<string, PublicPlayer>): string {
     const target = byId.get(play.targetId ?? '')?.name ?? 'They';
     return pts > 0 ? `${target} matched nobody!` : `${target} escaped the jinx`;
   }
+  if (!play.answer) return 'wasted!';
   return pts > 0 ? 'someone matched it' : 'nobody matched it';
 }
 
