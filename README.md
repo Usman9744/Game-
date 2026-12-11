@@ -215,6 +215,20 @@ Every built-in question is one of two kinds, shown as a chip on the TV and phone
 The lobby's **Questions** setting deals a 🎲 Mix (about half and half), or only one kind.
 Custom prompts are played as written, with the full timer.
 
+### Question packs
+
+Switch packs on and off in the lobby (at least one stays on). With every pack on, about half the
+rounds come from Everyday and a quarter from each of the others.
+
+| Pack | What's in it |
+|---|---|
+| 🌍 **Everyday** | Food, films, habits, travel, hypotheticals, home, work, nature, parties, words (159 questions) |
+| 🏏 **Pakistan** | Desi food, cricket, shaadis, aunties, load shedding, the family WhatsApp group (40 questions) |
+| ⚽ **Football** | Clubs, legends, the GOAT debate, five-a-side, FIFA excuses (32 questions) |
+
+Each pack has quick-fire, think-alike and single-answer questions, and its own backdrop on the TV.
+Add more in `shared/prompts.ts`.
+
 ### Custom prompts
 
 Anyone can add prompts, in the lobby on the TV or at any time from a phone (**✏️ Prompt** in the

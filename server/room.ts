@@ -3,9 +3,9 @@ import { BUILT_IN_PROMPTS } from '../shared/prompts';
 import { buildGroups, cleanAnswer, makePartners, Merges, normalizeAnswer, scoreRound, type Submission } from '../shared/scoring';
 import { suggestMerges } from '../shared/suggest';
 import {
-  COLORS, FACES, MAX_ANSWER_LENGTH, MAX_NAME_LENGTH, MAX_PLAYERS, MIN_PLAYERS, MODE_INFO,
+  COLORS, FACES, MAX_ANSWER_LENGTH, MAX_NAME_LENGTH, MAX_PLAYERS, MIN_PLAYERS, MODE_INFO, PACK_IDS, PACK_INFO,
   MAX_MERGE_PILES, OBJECTIONS_PER_ROUND, TYPING_WINDOW_MS, VOTE_SECONDS, roundSeconds,
-  type AnswerGroup, type Face, type MergeSuggestion, type VoteKind, type Mode, type Phase, type Prompt, type PromptKind, type PromptStyle,
+  type AnswerGroup, type Face, type MergeSuggestion, type VoteKind, type Mode, type Phase, type Prompt, type PromptKind, type PromptStyle, type PackId,
   type PlayerStatus, type PublicPlayer, type RoomState, type Settings, type VoteResult, type YouState,
 } from '../shared/types';
 
@@ -70,7 +70,7 @@ export class Room {
   lastActivity = Date.now();
 
   phase: Phase = 'lobby';
-  settings: Settings = { rounds: 6, answerSeconds: 60, mode: 'random', questions: 'mix' };
+  settings: Settings = { rounds: 6, answerSeconds: 60, mode: 'random', questions: 'mix', packs: [...PACK_IDS] };
   private players = new Map<string, Player>(); // insertion order = join order
   private round: Round | null = null;
   private customQueue: Prompt[] = [];
@@ -213,6 +213,10 @@ export class Room {
     if (patch.answerSeconds !== undefined) s.answerSeconds = Math.max(15, Math.min(180, Math.round(Number(patch.answerSeconds)) || 60));
     if (patch.mode !== undefined && (patch.mode === 'random' || patch.mode in MODE_INFO)) s.mode = patch.mode;
     if (patch.questions === 'mix' || patch.questions === 'quick' || patch.questions === 'think') s.questions = patch.questions;
+    if (Array.isArray(patch.packs)) {
+      const packs = PACK_IDS.filter((id) => patch.packs!.includes(id));
+      if (packs.length) s.packs = packs; // at least one pack stays on
+    }
     this.settings = s;
     this.changed();
   }
@@ -267,14 +271,21 @@ export class Room {
 
     let prompt = this.customQueue.shift();
     if (!prompt) {
-      const fits = (p: Prompt, withStyle: boolean) => p.kind === kind && (!withStyle || !style || p.style === style);
+      // Pick a pack first (Everyday counts double), so small packs still come up often.
+      const packs = this.settings.packs;
+      const bag = packs.flatMap((id) => Array<PackId>(PACK_INFO[id].weight).fill(id));
+      const pack = pick(bag);
+      const fits = (p: Prompt, strict: boolean) =>
+        p.kind === kind && (strict ? p.pack === pack && (!style || p.style === style) : packs.includes(p.pack!));
       let pool = BUILT_IN_PROMPTS.filter((p) => fits(p, true) && !this.usedPromptIds.has(p.id));
       if (!pool.length) {
-        // This kind of question has run out: allow repeats of it.
+        // This kind of question has run out in this pack: allow repeats of it.
         for (const p of BUILT_IN_PROMPTS) if (fits(p, true)) this.usedPromptIds.delete(p.id);
         pool = BUILT_IN_PROMPTS.filter((p) => fits(p, true));
       }
-      if (!pool.length) pool = BUILT_IN_PROMPTS.filter((p) => fits(p, false)); // e.g. no quick-fire "one" prompts
+      // Nothing of this kind in the pack (e.g. no quick-fire "one" prompts): any of the chosen packs.
+      if (!pool.length) pool = BUILT_IN_PROMPTS.filter((p) => fits(p, false) && !this.usedPromptIds.has(p.id));
+      if (!pool.length) pool = BUILT_IN_PROMPTS.filter((p) => fits(p, false));
       prompt = pick(pool);
       this.usedPromptIds.add(prompt.id);
     }

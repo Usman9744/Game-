@@ -265,7 +265,7 @@ function PlayerLobby({ room, you, act }: { room: RoomState; you: YouState; act: 
           {mode === 'random' ? '🎲 Mixed modes' : <ModeBadge mode={mode} />} · {room.settings.rounds} rounds · {room.settings.answerSeconds}s to answer{room.settings.questions !== 'mix' && ` · ${STYLE_INFO[room.settings.questions].emoji} ${STYLE_INFO[room.settings.questions].label} only`}
         </div>
         <div className="mt-1 opacity-70">
-          {mode === 'random' ? 'Every round could be Classic, Single Shot, Rapid Five or Find Your Partner.' : MODE_INFO[mode].blurb}
+          {mode === 'random' ? 'Each question picks its own mode: Classic, Single Shot, Rapid Five or Find Your Partner.' : MODE_INFO[mode].blurb}
         </div>
       </div>
       <InviteButton code={room.code} />

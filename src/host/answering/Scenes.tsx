@@ -424,6 +424,130 @@ function Notebook() {
   );
 }
 
+function Pakistan() {
+  const bulbs = ['#ffd23f', '#ff5d8f', '#3ddc97', '#4cc9f0', '#ff9f1c'];
+  return (
+    <Frame sky={['#173a4a', '#2a1f4a']} floor="#3a2a3e">
+      {/* crescent moon and star */}
+      <g {...float(0, 7)}>
+        <circle cx="190" cy="150" r="62" fill="#fff8e7" />
+        <circle cx="218" cy="132" r="56" fill="#173a4a" />
+        <path d="M300 110 l9 22 l24 2 l-18 15 l6 23 l-21 -13 l-21 13 l6 -23 l-18 -15 l24 -2 Z" fill="#fff8e7" />
+      </g>
+      {/* wedding fairy lights */}
+      {[[0, 60, 1600, 60, 150], [0, 120, 1600, 120, 120]].map(([x1, y1, x2, y2, sag], k) => (
+        <g key={k} opacity={k ? 0.7 : 1}>
+          <path d={`M${x1} ${y1} Q${(x1 + x2) / 2} ${y1 + sag} ${x2} ${y2}`} fill="none" stroke="#fff" strokeWidth="2" opacity="0.35" />
+          {Array.from({ length: 22 }, (_, i) => {
+            const t = (i + 0.5) / 22;
+            const x = x1 + (x2 - x1) * t;
+            const y = y1 + 2 * sag * t * (1 - t);
+            return <circle key={i} cx={x} cy={y + 8} r="7" fill={bulbs[(i + k) % bulbs.length]} opacity="0.9" />;
+          })}
+        </g>
+      ))}
+      {/* kites */}
+      {[[1300, 300, '#ff5d8f', -12], [1470, 230, '#ffd23f', 10]].map(([x, y, c, r], i) => (
+        <g key={i} {...float(i * 0.8, 4 + i)}>
+          <g transform={`translate(${x} ${y}) rotate(${r})`}>
+            <path d="M0 -50 L38 0 L0 50 L-38 0 Z" fill={c as string} stroke={INK} strokeWidth="4" />
+            <path d="M0 -50 V50 M-38 0 H38" stroke={INK} strokeWidth="2" opacity="0.5" />
+            <path d="M0 50 q-12 40 8 80 q16 40 -4 90" fill="none" stroke="#fff" strokeWidth="2" opacity="0.5" />
+          </g>
+        </g>
+      ))}
+      {/* truck-art rickshaw */}
+      <g transform="translate(40 560)">
+        <path d="M30 210 V90 Q30 20 120 20 H260 Q330 20 340 110 L350 210 Z" fill="#2ec4b6" stroke={INK} strokeWidth="6" strokeLinejoin="round" />
+        <path d="M60 20 Q60 -10 140 -10 H250 Q320 -10 320 20 Z" fill="#ffd23f" stroke={INK} strokeWidth="5" />
+        {Array.from({ length: 6 }, (_, i) => <circle key={i} cx={80 + i * 40} cy={5} r="7" fill={['#ff5d8f', '#3ddc97', '#4cc9f0'][i % 3]} stroke={INK} strokeWidth="2" />)}
+        <path d="M200 40 H310 Q330 110 330 130 H200 Z" fill="#9ad9ff" stroke={INK} strokeWidth="5" opacity="0.9" />
+        <path d="M50 150 H320" stroke="#ff5d8f" strokeWidth="14" />
+        <path d="M50 150 H320" stroke="#ffd23f" strokeWidth="4" strokeDasharray="14 10" />
+        <path d="M70 60 q30 -25 60 0 q-30 25 -60 0 Z M90 100 l20 -16 l20 16 l-20 16 Z" fill="#ff9f1c" stroke={INK} strokeWidth="3" />
+        {[90, 300].map((cx) => (
+          <g key={cx}>
+            <circle cx={cx} cy="215" r="34" fill={INK} />
+            <circle cx={cx} cy="215" r="14" fill="#c8d1dc" />
+          </g>
+        ))}
+      </g>
+      {/* chai stall */}
+      <g transform="translate(1180 520)">
+        <rect x="0" y="130" width="380" height="140" fill="#8a4b2a" stroke={INK} strokeWidth="5" />
+        <rect x="-10" y="112" width="400" height="26" rx="6" fill="#e9b872" stroke={INK} strokeWidth="5" />
+        <path d="M0 0 H380 L400 60 H-20 Z" fill="#ff5d8f" stroke={INK} strokeWidth="5" strokeLinejoin="round" />
+        {Array.from({ length: 6 }, (_, i) => <path key={i} d={`M${-20 + i * 70} 60 q35 30 70 0`} fill="#ffd23f" stroke={INK} strokeWidth="4" />)}
+        {/* kettle */}
+        <path d="M60 112 Q60 60 110 60 Q160 60 160 112 Z" fill="#c8d1dc" stroke={INK} strokeWidth="5" />
+        <path d="M160 90 q40 -10 50 -40" fill="none" stroke={INK} strokeWidth="8" strokeLinecap="round" />
+        <rect x="96" y="44" width="28" height="18" rx="5" fill={INK} />
+        {/* cups of chai */}
+        {[250, 300].map((x) => (
+          <g key={x}>
+            <path d={`M${x} 80 h36 l-5 32 h-26 Z`} fill="#fff8e7" stroke={INK} strokeWidth="4" strokeLinejoin="round" />
+            <rect x={x + 3} y="82" width="30" height="8" fill="#c9905c" />
+          </g>
+        ))}
+      </g>
+    </Frame>
+  );
+}
+
+function Football() {
+  return (
+    <Frame sky={['#0f1d45', '#16244f']} floor="#2f8f4e">
+      {/* floodlights */}
+      {[[120, -10], [1480, 10]].map(([x, r], i) => (
+        <g key={i}>
+          <path d={`M${x} 60 L${x + (i ? -320 : 320)} 620 L${x + (i ? -120 : 120)} 620 Z`} fill="#fff8e7" opacity="0.06" />
+          <rect x={x - 6} y="80" width="12" height="520" fill="#4a5578" stroke={INK} strokeWidth="3" />
+          <g transform={`rotate(${r} ${x} 60)`}>
+            <rect x={x - 70} y="20" width="140" height="70" rx="8" fill="#4a5578" stroke={INK} strokeWidth="5" />
+            {Array.from({ length: 8 }, (_, j) => <circle key={j} cx={x - 50 + (j % 4) * 33} cy={j < 4 ? 40 : 70} r="11" fill="#fff8e7" />)}
+          </g>
+        </g>
+      ))}
+      {/* stands and crowd */}
+      <rect x="0" y="560" width={W} height="240" fill="#22305e" />
+      <rect x="0" y="555" width={W} height="10" fill={INK} opacity="0.6" />
+      {Array.from({ length: 4 }, (_, row) =>
+        Array.from({ length: 54 }, (_, i) => (
+          <circle key={`${row}-${i}`} cx={i * 30 + (row % 2) * 15} cy={590 + row * 42} r="12"
+            fill={['#ff5d8f', '#ffd23f', '#4cc9f0', '#fff8e7', '#3ddc97', '#a66cff'][(i * 7 + row * 3) % 6]}
+            opacity={i * 30 > 420 && i * 30 < 1180 ? 0.12 : 0.45} />
+        )),
+      )}
+      {/* pitch stripes and lines */}
+      {Array.from({ length: 8 }, (_, i) => <rect key={i} x={i * 200} y={FLOOR} width="100" height={H - FLOOR} fill="#3aa35c" />)}
+      <path d={`M0 ${FLOOR + 30} H${W}`} stroke="#fff" strokeWidth="5" opacity="0.7" />
+      {/* goal */}
+      <g transform="translate(60 590)">
+        <g stroke="#fff" strokeWidth="2" opacity="0.5">
+          {Array.from({ length: 9 }, (_, i) => <line key={`v${i}`} x1={20 + i * 34} y1="10" x2={20 + i * 34} y2="230" />)}
+          {Array.from({ length: 7 }, (_, i) => <line key={`h${i}`} x1="10" y1={20 + i * 34} x2="300" y2={20 + i * 34} />)}
+        </g>
+        <path d="M0 230 V0 H310 V230" fill="none" stroke="#fff8e7" strokeWidth="12" strokeLinejoin="round" />
+        <path d="M0 230 V0 H310 V230" fill="none" stroke={INK} strokeWidth="3" />
+      </g>
+      {/* corner flag */}
+      <g transform="translate(1470 640)">
+        <line x1="0" y1="0" x2="0" y2="180" stroke="#fff8e7" strokeWidth="6" />
+        <g {...float(0, 3)}>
+          <path d="M3 0 L70 20 L3 44 Z" fill="#ff5d8f" stroke={INK} strokeWidth="4" strokeLinejoin="round" />
+        </g>
+      </g>
+      {/* ball */}
+      <g transform="translate(1280 790)">
+        <ellipse cx="0" cy="48" rx="56" ry="10" fill={INK} opacity="0.35" />
+        <circle cx="0" cy="0" r="50" fill="#fff8e7" stroke={INK} strokeWidth="5" />
+        <path d="M0 -18 L17 -6 L11 14 H-11 L-17 -6 Z" fill={INK} />
+        <path d="M0 -18 V-48 M17 -6 L45 -16 M11 14 L28 40 M-11 14 L-28 40 M-17 -6 L-45 -16" stroke={INK} strokeWidth="4" />
+      </g>
+    </Frame>
+  );
+}
+
 const SCENES: Record<string, () => ReactNode> = {
   'Food & Drinks': Kitchen,
   'Movies & Pop Culture': Cinema,
@@ -435,6 +559,8 @@ const SCENES: Record<string, () => ReactNode> = {
   'Animals & Nature': Forest,
   'Party & Social': Party,
   'Name a Colour / Number / Word': Letters,
+  Pakistan,
+  Football,
   Custom: Notebook,
 };
 

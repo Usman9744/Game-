@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
-import { MAX_PLAYERS, MIN_PLAYERS, MODE_INFO, STYLE_INFO, type Mode, type ModeSetting, type QuestionMix, type RoomState } from '../../shared/types';
+import { MAX_PLAYERS, MIN_PLAYERS, MODE_INFO, PACK_IDS, PACK_INFO, STYLE_INFO, type Mode, type ModeSetting, type QuestionMix, type RoomState } from '../../shared/types';
 import { Head } from '../components/Head';
 import { FullscreenButton, Logo, MuteButton } from '../components/ui';
 import { prettyUrl } from '../lib/joinUrl';
@@ -16,7 +16,7 @@ interface Props {
 }
 
 const MODE_OPTIONS: Array<{ value: ModeSetting; label: string; emoji: string; blurb: string }> = [
-  { value: 'random', label: 'Mix it up', emoji: '🎲', blurb: 'A random mode every round.' },
+  { value: 'random', label: 'Mix it up', emoji: '🎲', blurb: 'Each question picks its own mode.' },
   ...(Object.keys(MODE_INFO) as Mode[]).map((m) => ({ value: m, ...MODE_INFO[m] })),
 ];
 
@@ -124,6 +124,23 @@ export default function HostLobby({ room, act, joinUrl, joinBase, showToast }: P
                   <div className="mt-0.5 text-xs leading-snug opacity-65">{m.blurb}</div>
                 </button>
               ))}
+            </div>
+            <div className="mb-2 mt-4 font-semibold opacity-80">Question packs</div>
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Question packs">
+              {PACK_IDS.map((id) => {
+                const on = settings.packs.includes(id);
+                const last = on && settings.packs.length === 1;
+                return (
+                  <button key={id} title={last ? 'Keep at least one pack on' : PACK_INFO[id].blurb}
+                    onClick={() => !last && act('settings:update', { packs: on ? settings.packs.filter((p) => p !== id) : [...settings.packs, id] })}
+                    aria-pressed={on} aria-disabled={last}
+                    className={`flex items-center gap-2 rounded-2xl border-[3px] px-3 py-1.5 text-left transition ${on ? 'border-sun bg-sun/15' : 'border-white/10 bg-white/5 opacity-70 hover:bg-white/10'}`}>
+                    <span className="text-xl" aria-hidden="true">{PACK_INFO[id].emoji}</span>
+                    <span className="font-semibold">{PACK_INFO[id].label}</span>
+                    <span aria-hidden="true" className={`grid h-5 w-5 place-items-center rounded-full text-xs font-bold ${on ? 'bg-sun text-ink' : 'bg-white/15'}`}>{on ? '✓' : ''}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
           <div className="flex gap-4 xl:flex-col">

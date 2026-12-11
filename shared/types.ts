@@ -7,6 +7,13 @@ export type PromptKind = 'list' | 'one';
 /** quick: obvious answers, shorter timer. think: guess what your friends will say. */
 export type PromptStyle = 'quick' | 'think';
 export type QuestionMix = 'mix' | PromptStyle;
+export type PackId = 'everyday' | 'pakistan' | 'football';
+export const PACK_INFO: Record<PackId, { label: string; emoji: string; blurb: string; weight: number }> = {
+  everyday: { label: 'Everyday', emoji: '🌍', blurb: 'Food, films, habits, travel, hypotheticals and more', weight: 2 },
+  pakistan: { label: 'Pakistan', emoji: '🏏', blurb: 'Desi food, cricket, shaadis, aunties and load shedding', weight: 1 },
+  football: { label: 'Football', emoji: '⚽', blurb: 'Clubs, legends, the GOAT debate and five-a-side', weight: 1 },
+};
+export const PACK_IDS = Object.keys(PACK_INFO) as PackId[];
 export const STYLE_INFO: Record<PromptStyle, { label: string; emoji: string; blurb: string }> = {
   quick: { label: 'Quick-fire', emoji: '⏱️', blurb: 'Obvious answers, short timer. Don’t think, just type!' },
   think: { label: 'Think-alike', emoji: '🤔', blurb: 'No right answer: guess what your friends will say.' },
@@ -44,6 +51,8 @@ export interface Settings {
   mode: ModeSetting;
   /** Which questions to deal: a mix, or only quick-fire / only think-alike. */
   questions: QuestionMix;
+  /** Question packs to deal from (at least one). */
+  packs: PackId[];
 }
 
 export const FACES = ['smile', 'grin', 'cool', 'wink', 'wow', 'sleepy', 'cat', 'nerd'] as const;
@@ -85,6 +94,8 @@ export interface Prompt {
   kind: PromptKind;
   /** Built-in prompts always have a style; custom prompts don't (they use the normal timer). */
   style?: PromptStyle;
+  /** Built-in prompts belong to a pack; custom prompts don't. */
+  pack?: PackId;
   custom?: boolean;
   author?: string;
 }
