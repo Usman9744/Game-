@@ -42,7 +42,7 @@ export default function HostLobby({ room, act, joinUrl, joinBase, showToast }: P
   };
 
   return (
-    <div className="grid h-full gap-6 overflow-y-auto p-6 lg:grid-cols-[minmax(320px,420px)_1fr] lg:overflow-hidden">
+    <div className="grid h-full grid-cols-[minmax(0,1fr)] gap-6 overflow-y-auto p-6 lg:grid-cols-[minmax(320px,420px)_1fr] lg:overflow-hidden compact:h-auto compact:gap-4 compact:p-3">
       {/* Join panel */}
       <section className="flex flex-col gap-5">
         <div className="flex items-center justify-between">
@@ -144,7 +144,7 @@ export default function HostLobby({ room, act, joinUrl, joinBase, showToast }: P
               <button title="Streaks: share an answer with the same player round after round for +1, +2, +3. Hive mind: most matches in a round, +1."
                 onClick={() => act('settings:update', { combos: !settings.combos })}
                 aria-pressed={settings.combos}
-                className={`ml-auto flex items-center gap-2 rounded-2xl border-[3px] px-3 py-1.5 transition ${settings.combos ? 'border-bubble bg-bubble/15' : 'border-white/10 bg-white/5 opacity-70 hover:bg-white/10'}`}>
+                className={`ml-auto flex items-center gap-2 rounded-2xl border-[3px] px-3 py-1.5 transition compact:ml-0 ${settings.combos ? 'border-bubble bg-bubble/15' : 'border-white/10 bg-white/5 opacity-70 hover:bg-white/10'}`}>
                 <span className="text-xl" aria-hidden="true">🔥</span>
                 <span className="font-semibold">Combo bonuses</span>
                 <span aria-hidden="true" className={`grid h-5 w-5 place-items-center rounded-full text-xs font-bold ${settings.combos ? 'bg-bubble text-ink' : 'bg-white/15'}`}>{settings.combos ? '✓' : ''}</span>
@@ -159,11 +159,11 @@ export default function HostLobby({ room, act, joinUrl, joinBase, showToast }: P
               </button>
             </div>
           </div>
-          <div className="flex gap-4 xl:flex-col">
+          <div className="flex flex-wrap gap-4 xl:flex-col">
             <Stepper label="Rounds" value={settings.rounds} min={1} max={20} onChange={(rounds) => act('settings:update', { rounds })} />
             <div>
               <div className="mb-2 font-semibold opacity-80">Answer timer</div>
-              <div className="flex gap-1">
+              <div className="flex flex-wrap gap-1">
                 {[30, 45, 60, 90, 120].map((s) => (
                   <button key={s}
                     onClick={() => act('settings:update', { answerSeconds: s })}
@@ -176,7 +176,7 @@ export default function HostLobby({ room, act, joinUrl, joinBase, showToast }: P
             </div>
             <div>
               <div className="mb-2 font-semibold opacity-80">Questions</div>
-              <div className="flex gap-1" role="group" aria-label="Questions">
+              <div className="flex flex-wrap gap-1" role="group" aria-label="Questions">
                 {QUESTION_CHOICES.map(([value, label, blurb]) => (
                   <button key={value} title={blurb}
                     onClick={() => act('settings:update', { questions: value })}

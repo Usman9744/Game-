@@ -1,5 +1,6 @@
 import type { PlayerStatus, PublicPlayer } from '../../../shared/types';
 import { Head } from '../../components/Head';
+import { useCompact } from '../../components/ui';
 
 const PILL: Record<PlayerStatus, { label: string; className: string }> = {
   locked: { label: 'Done', className: 'bg-mint text-ink border-ink' },
@@ -35,11 +36,13 @@ function StatusPill({ status, offline }: { status: PlayerStatus; offline: boolea
  * then the name. Everything is in normal flow, so pills never overlap crowns.
  */
 export function PlayerBar({ players }: { players: PublicPlayer[] }) {
+  const compact = useCompact();
   const n = players.length;
-  const head = n <= 6 ? 76 : n <= 9 ? 64 : 54;
+  // On phones: smaller heads, and the row wraps onto a second line instead of overflowing.
+  const head = compact ? (n <= 4 ? 52 : 44) : n <= 6 ? 76 : n <= 9 ? 64 : 54;
   const mid = (n - 1) / 2;
   return (
-    <ul className="relative flex w-full max-w-7xl items-end justify-center gap-2 px-14 pt-2" aria-label="Players">
+    <ul className="relative flex w-full max-w-7xl items-end justify-center gap-2 px-14 pt-2 compact:flex-wrap compact:gap-x-1 compact:gap-y-3 compact:px-2" aria-label="Players">
       {/* faint stage curve behind the players */}
       <svg className="pointer-events-none absolute inset-x-0 bottom-6 h-16 w-full" viewBox="0 0 100 20" preserveAspectRatio="none" aria-hidden="true">
         <path d="M0 4 Q50 22 100 4" fill="none" stroke="rgba(255,255,255,.12)" strokeWidth="0.6" vectorEffect="non-scaling-stroke" />
@@ -47,10 +50,10 @@ export function PlayerBar({ players }: { players: PublicPlayer[] }) {
       {players.map((p, i) => {
         const offline = !p.connected;
         // Edges sit a little higher than the middle: a shallow smile.
-        const lift = mid > 0 ? Math.round(((i - mid) / mid) ** 2 * 18) : 0;
+        const lift = compact || mid <= 0 ? 0 : Math.round(((i - mid) / mid) ** 2 * 18);
         return (
-          <li key={p.id} className="relative flex min-w-0 flex-1 flex-col items-center gap-1"
-            style={{ maxWidth: head + 52, transform: `translateY(${-lift}px)` }}
+          <li key={p.id} className="relative flex min-w-0 flex-1 flex-col items-center gap-1 compact:flex-none"
+            style={{ maxWidth: head + 52, width: compact ? head + 30 : undefined, transform: `translateY(${-lift}px)` }}
             aria-label={`${p.name}: ${offline ? 'offline' : PILL[p.status].label}, ${p.score} points${p.isVip ? ', VIP' : ''}`}>
             <StatusPill status={p.status} offline={offline} />
             <div className="relative" style={{ marginTop: p.isVip ? head * 0.14 : 0 }} aria-hidden="true">

@@ -158,6 +158,20 @@ export function FullscreenButton() {
   );
 }
 
+/** Phone-sized screen (matches the `compact:` CSS variant). Updates when the window is resized or rotated. */
+const COMPACT_QUERY = '(max-width: 767px), (max-height: 500px)';
+export function useCompact(): boolean {
+  const [compact, setCompact] = useState(() => typeof window !== 'undefined' && window.matchMedia(COMPACT_QUERY).matches);
+  useEffect(() => {
+    const mq = window.matchMedia(COMPACT_QUERY);
+    const sync = () => setCompact(mq.matches);
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
+  return compact;
+}
+
 export function MuteButton() {
   const [m, setM] = useState(isMuted());
   return (

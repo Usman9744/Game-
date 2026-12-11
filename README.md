@@ -106,6 +106,8 @@ npm run start:https  # same, over HTTPS
 - the answering screen shows each player as Thinking, Typing, Writing or Done, with the right caption
 - the answering screen draws a backdrop scene that never blocks the host controls
 - the TV goes in and out of fullscreen with the button and the F key
+- the TV screen opened on a phone (portrait and landscape): nothing wider than the screen, the
+  room code, prompt and every player fully visible, and the answers never squeezed into a strip
 
 Set `PORT=4000` to change the port.
 

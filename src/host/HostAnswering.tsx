@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { MODE_INFO, type Mode, type RoomState } from '../../shared/types';
 import { Head } from '../components/Head';
-import { DoubleChip, StyleChip, TimerRing, prefersReducedMotion } from '../components/ui';
+import { DoubleChip, StyleChip, TimerRing, prefersReducedMotion, useCompact } from '../components/ui';
 import { ProgressRing, RingArea, stillThinking } from './answering/ProgressRing';
 import { PlayerBar } from './answering/PlayerBar';
 import { Scene } from './answering/Scenes';
@@ -75,12 +75,14 @@ const MODE_CHIP: Record<Mode, string> = {
 /** Slim banner: round chip + answer-count chip on the left, the prompt, the timer on the right. */
 function PromptBanner({ room, seconds }: { room: RoomState; seconds: number }) {
   const round = room.round!;
+  const compact = useCompact();
   const one = round.answerCount === 1;
   const count = one ? 'ONE ANSWER' : `${round.answerCount} ANSWERS`;
+  // On phones: chips and timer share the top row, the prompt gets the full width below.
   return (
     <div key={round.prompt.id}
-      className="anim-pop flex w-full max-w-6xl items-center gap-5 rounded-[2rem] border-2 border-white/15 bg-night-2/85 px-5 py-3 shadow-[0_8px_0_rgba(0,0,0,.25)] backdrop-blur">
-      <div className="flex shrink-0 flex-col items-start gap-1.5">
+      className="anim-pop flex w-full max-w-6xl items-center gap-5 rounded-[2rem] border-2 border-white/15 bg-night-2/85 px-5 py-3 shadow-[0_8px_0_rgba(0,0,0,.25)] backdrop-blur compact:flex-wrap compact:gap-x-2 compact:gap-y-1 compact:rounded-3xl compact:px-3 compact:py-2">
+      <div className="flex shrink-0 flex-col items-start gap-1.5 compact:min-w-0 compact:flex-1 compact:flex-row compact:flex-wrap compact:gap-1">
         <span className="rounded-full border-2 border-ink bg-sun px-3 py-0.5 text-sm font-bold tracking-wider text-ink">
           ROUND {round.number}/{room.settings.rounds}
         </span>
@@ -92,11 +94,11 @@ function PromptBanner({ room, seconds }: { room: RoomState; seconds: number }) {
         <StyleChip style={round.prompt.style} />
         {round.double && <DoubleChip />}
       </div>
-      <h1 className="min-w-0 flex-1 text-center font-display font-bold leading-tight" style={{ fontSize: 'clamp(1.5rem, 3.1vw, 3.25rem)' }}>
+      <h1 className="min-w-0 flex-1 text-center font-display font-bold leading-tight compact:order-3 compact:basis-full" style={{ fontSize: 'clamp(1.5rem, 3.1vw, 3.25rem)' }}>
         {round.prompt.text}
         {round.prompt.custom && <span className="mt-1 block text-base font-medium opacity-70">✏️ by {round.prompt.author}</span>}
       </h1>
-      <TimerRing seconds={seconds} total={round.seconds} size={92} />
+      <TimerRing seconds={seconds} total={round.seconds} size={compact ? 60 : 92} />
     </div>
   );
 }
@@ -146,7 +148,7 @@ function DoubleIntro({ roundKey }: { roundKey: string }) {
 function HostMenu({ act }: { act: HostAct }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="absolute bottom-4 right-4 z-20 flex flex-col items-end gap-2">
+    <div className="absolute bottom-4 right-4 z-20 flex flex-col items-end gap-2 compact:static compact:items-center">
       {open && (
         <div className="anim-pop flex flex-col gap-2 rounded-2xl bg-night-2/95 p-2 shadow-xl">
           <button className="btn btn-ghost justify-start py-1.5 text-sm" onClick={() => { setOpen(false); act('game:skip'); }}>⏭ Skip prompt</button>
