@@ -4,6 +4,7 @@ import { Head } from '../components/Head';
 import { DoubleChip, ModeBadge, PromptText, TimerRing, prefersReducedMotion } from '../components/ui';
 import { useCountdown } from '../lib/useGame';
 import { sfx } from '../lib/sound';
+import { Scene } from './answering/Scenes';
 import type { HostAct } from './HostApp';
 
 export default function HostReveal({ room, offset, act }: { room: RoomState; offset: number; act: HostAct }) {
@@ -94,7 +95,9 @@ export default function HostReveal({ room, offset, act }: { room: RoomState; off
   const isLast = round.number >= room.settings.rounds;
 
   return (
-    <div className="flex h-full flex-col gap-3 px-6 pb-5 pt-3 compact:h-auto compact:px-3">
+    <div className="relative isolate flex h-full flex-col gap-3 px-6 pb-5 pt-3 compact:h-auto compact:px-3">
+      {/* The category's scene, dimmed so the answer cards stay easy to read (TV and laptop only). */}
+      <Scene category={round.prompt.category} dim className="-z-10 compact:hidden" />
       {/* Prompt recap */}
       {/* On phones: round and mode share a row, the prompt gets the full width below. */}
       <div className="flex items-center justify-between gap-4 compact:flex-wrap compact:gap-y-1">

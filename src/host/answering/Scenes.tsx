@@ -567,12 +567,17 @@ const SCENES: Record<string, () => ReactNode> = {
 export const SCENE_CATEGORIES = Object.keys(SCENES);
 
 /** Full-screen illustrated backdrop for a prompt category (falls back to the notebook). */
-export function Scene({ category }: { category: string }) {
+/**
+ * The backdrop for a prompt's category. `dim` darkens it (for screens full of answer cards);
+ * `className` can hide it on some screen sizes.
+ */
+export function Scene({ category, dim = false, className = '' }: { category: string; dim?: boolean; className?: string }) {
   const Draw = SCENES[category] ?? Notebook;
   return (
     <svg key={category} data-scene={SCENES[category] ? category : 'Notebook'} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMax slice"
-      className="pointer-events-none absolute inset-0 h-full w-full animate-[fade-in_.8s_ease-out]" aria-hidden="true">
+      className={`pointer-events-none absolute inset-0 h-full w-full animate-[fade-in_.8s_ease-out] ${className}`} aria-hidden="true">
       <Draw />
+      {dim && <rect width={W} height={H} fill="#16123a" opacity="0.55" />}
     </svg>
   );
 }
