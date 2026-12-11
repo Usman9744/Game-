@@ -183,7 +183,14 @@ A player counts once per pile, so writing "pizza" twice doesn't double-dip.
 **Matching rules:** answers match automatically when they're the same **ignoring capitals, spaces,
 accents and punctuation**: `Pizza!` = `pizza`, `Café` = `cafe`, `Spider-Man` = `spiderman`,
 `ice cream` = `icecream`, `Mac & Cheese` = `mac and cheese`. Answers made only of emoji still work.
-Plurals, typos and synonyms are **not** merged automatically. The game suggests them and the
+
+**Spelling buddies** also match automatically: different ways of writing the *same* thing, such as
+Roman Urdu spellings (`chai` = `chaye`, `biryani` = `biriyani`, `gol gappay` = `pani puri`), football
+nicknames (`Man Utd` = `Manchester United`, `CR7` = `Cristiano Ronaldo`), number words (`7` = `seven`)
+and British/American spellings (`doughnut` = `donut`). The list is in `shared/aliases.ts`; add your own.
+Ambiguous names (plain `Ronaldo`, plain `Afridi`) are left out on purpose.
+
+Other plurals, typos and synonyms are **not** merged automatically. The game suggests them and the
 group votes.
 
 ### Modes

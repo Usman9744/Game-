@@ -1,3 +1,4 @@
+import { buildAliasMap } from './aliases';
 import { SCORING, type AnswerGroup, type GroupMember, type Mode } from './types';
 
 const FOLD: Record<string, string> = { ß: 'ss', æ: 'ae', œ: 'oe', ø: 'o', ł: 'l', đ: 'd', ı: 'i', þ: 'th' };
@@ -18,14 +19,18 @@ export function looseWords(raw: string): string {
     .trim();
 }
 
+const compactWords = (raw: string) => looseWords(raw).replace(/ /g, '');
+const ALIASES = buildAliasMap(compactWords);
+
 /**
  * The key two answers must share to match automatically.
- * Ignores capitals, spaces, accents and punctuation ("Ice-cream!" = "icecream" = "Ice Cream").
- * Plurals, typos and synonyms are NOT auto-matched: they are suggested, and the group votes.
+ * Ignores capitals, spaces, accents and punctuation ("Ice-cream!" = "icecream" = "Ice Cream"), and
+ * treats known spellings of the same thing as one ("chaye" = "chai", "Man Utd" = "Manchester United").
+ * Other plurals, typos and synonyms are NOT auto-matched: they are suggested, and the group votes.
  */
 export function normalizeAnswer(raw: string): string {
-  const compact = looseWords(raw).replace(/ /g, '');
-  if (compact) return compact;
+  const compact = compactWords(raw);
+  if (compact) return ALIASES.get(compact) ?? compact;
   // Answers made only of emoji/symbols: match on the exact text (ignoring case and spacing).
   return raw.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
 }
