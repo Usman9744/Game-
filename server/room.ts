@@ -1,0 +1,556 @@
+import { randomBytes, randomUUID } from 'node:crypto';
+import { BUILT_IN_PROMPTS } from '../shared/prompts';
+import { buildGroups, cleanAnswer, makePartners, Merges, normalizeAnswer, scoreRound, type Submission } from '../shared/scoring';
+import { suggestMerges } from '../shared/suggest';
+import {
+  COLORS, FACES, MAX_ANSWER_LENGTH, MAX_NAME_LENGTH, MAX_PLAYERS, MIN_PLAYERS, MODE_INFO,
+  MAX_MERGE_PILES, OBJECTIONS_PER_ROUND, VOTE_SECONDS,
+  type AnswerGroup, type Face, type MergeSuggestion, type VoteKind, type Mode, type Phase, type Prompt, type PromptKind,
+  type PublicPlayer, type RoomState, type Settings, type VoteResult, type YouState,
+} from '../shared/types';
+
+export class GameError extends Error {}
+
+interface Player {
+  id: string;
+  token: string;
+  name: string;
+  color: string;
+  face: Face;
+  score: number;
+  isBot: boolean;
+  socketIds: Set<string>;
+  answers: string[];
+  locked: boolean;
+  objectionsUsed: number;
+  hasVoted: boolean;
+}
+
+interface Vote {
+  id: string;
+  kind: VoteKind;
+  groupIds: string[];
+  labels: string[];
+  byId: string;
+  votes: Map<string, boolean>;
+  eligibleIds: Set<string>;
+  deadline: number;
+}
+
+interface Round {
+  number: number;
+  mode: Mode;
+  prompt: Prompt;
+  deadline: number | null;
+  partners: string[][];
+  subs: Submission[];
+  merges: Array<[string, string]>;
+  /** Group-id sets the room voted to keep apart (so they stop being suggested). */
+  rejected: string[][];
+  groups: AnswerGroup[] | null;
+  suggestions: MergeSuggestion[];
+  vote: Vote | null;
+  lastVote: VoteResult | null;
+  points: Record<string, number> | null;
+  bonus: Record<string, number> | null;
+}
+
+const BOT_NAMES = ['Robo Rita', 'Beep Bob', 'Chip', 'Gizmo', 'Sprocket', 'Widget', 'Pixel', 'Bolt'];
+const BOT_FILLER = ['banana', 'pizza', 'cheese', 'blue', 'music', 'coffee', 'cat', 'dog', 'sun', 'shoes', 'phone', 'chocolate', 'beach', 'sleep'];
+
+const pick = <T,>(arr: readonly T[]) => arr[Math.floor(Math.random() * arr.length)];
+
+export class Room {
+  readonly code: string;
+  readonly hostToken = randomBytes(16).toString('hex');
+  hostSocketIds = new Set<string>();
+  lastActivity = Date.now();
+
+  phase: Phase = 'lobby';
+  settings: Settings = { rounds: 6, answerSeconds: 60, mode: 'random' };
+  private players = new Map<string, Player>(); // insertion order = join order
+  private round: Round | null = null;
+  private customQueue: Prompt[] = [];
+  private usedPromptIds = new Set<string>();
+  private answerTimer: NodeJS.Timeout | null = null;
+  private voteTimer: NodeJS.Timeout | null = null;
+
+  constructor(code: string, private readonly onChange: (room: Room) => void) {
+    this.code = code;
+  }
+
+  // ---------- helpers ----------
+
+  private changed() {
+    this.lastActivity = Date.now();
+    this.onChange(this);
+  }
+
+  private connected(p: Player) {
+    return p.isBot || p.socketIds.size > 0;
+  }
+
+  private humans() {
+    return [...this.players.values()].filter((p) => !p.isBot);
+  }
+
+  private connectedHumans() {
+    return this.humans().filter((p) => p.socketIds.size > 0);
+  }
+
+  get vipId(): string | null {
+    return this.connectedHumans()[0]?.id ?? null;
+  }
+
+  get isEmpty() {
+    return this.hostSocketIds.size === 0 && this.connectedHumans().length === 0;
+  }
+
+  allSocketIds(): Array<{ socketId: string; playerId: string | null }> {
+    const out: Array<{ socketId: string; playerId: string | null }> = [];
+    for (const s of this.hostSocketIds) out.push({ socketId: s, playerId: null });
+    for (const p of this.players.values()) for (const s of p.socketIds) out.push({ socketId: s, playerId: p.id });
+    return out;
+  }
+
+  canControl(socketId: string, playerId: string | null) {
+    return this.hostSocketIds.has(socketId) || (playerId !== null && playerId === this.vipId);
+  }
+
+  private getPlayer(id: string | null): Player {
+    const p = id ? this.players.get(id) : undefined;
+    if (!p) throw new GameError('You are not in this room.');
+    return p;
+  }
+
+  // ---------- lobby ----------
+
+  join(input: { name: string; color?: string; face?: string; token?: string }, socketId: string): Player {
+    if (input.token) {
+      const existing = [...this.players.values()].find((p) => p.token === input.token);
+      if (existing) {
+        existing.socketIds.add(socketId);
+        this.changed();
+        return existing;
+      }
+    }
+    const name = cleanAnswer(String(input.name ?? ''), MAX_NAME_LENGTH);
+    if (!name) throw new GameError('Pick a name first.');
+    if (this.players.size >= MAX_PLAYERS) throw new GameError(`This room is full (${MAX_PLAYERS} players max).`);
+    const lower = normalizeAnswer(name);
+    if ([...this.players.values()].some((p) => normalizeAnswer(p.name) === lower)) {
+      throw new GameError('Someone already has that name.');
+    }
+    const used = new Set([...this.players.values()].map((p) => p.color));
+    const color = COLORS.includes(input.color as (typeof COLORS)[number]) && !used.has(input.color!)
+      ? input.color!
+      : COLORS.find((c) => !used.has(c)) ?? pick(COLORS);
+    const face = (FACES as readonly string[]).includes(input.face ?? '') ? (input.face as Face) : pick(FACES);
+    const player: Player = {
+      id: randomUUID().slice(0, 8),
+      token: randomBytes(16).toString('hex'),
+      name, color, face,
+      score: 0,
+      isBot: false,
+      socketIds: new Set([socketId]),
+      answers: [],
+      locked: false,
+      objectionsUsed: 0,
+      hasVoted: false,
+    };
+    this.players.set(player.id, player);
+    this.changed();
+    return player;
+  }
+
+  addBot() {
+    if (this.players.size >= MAX_PLAYERS) throw new GameError('Room is full.');
+    const usedNames = new Set([...this.players.values()].map((p) => p.name));
+    const name = BOT_NAMES.find((n) => !usedNames.has(n)) ?? `Bot ${this.players.size + 1}`;
+    const usedColors = new Set([...this.players.values()].map((p) => p.color));
+    const bot: Player = {
+      id: randomUUID().slice(0, 8), token: '', name,
+      color: COLORS.find((c) => !usedColors.has(c)) ?? pick(COLORS),
+      face: pick(FACES), score: 0, isBot: true, socketIds: new Set(),
+      answers: [], locked: true, objectionsUsed: 0, hasVoted: false,
+    };
+    this.players.set(bot.id, bot);
+    this.changed();
+  }
+
+  /** Removes a player; returns the socket ids they were connected with. */
+  removePlayer(id: string): string[] {
+    const p = this.players.get(id);
+    if (!p) return [];
+    this.players.delete(id);
+    if (this.round) {
+      this.round.partners = this.round.partners.map((t) => t.filter((x) => x !== id)).filter((t) => t.length);
+      this.round.vote?.eligibleIds.delete(id);
+    }
+    this.changed();
+    this.checkAllLocked();
+    this.maybeCloseVote();
+    return [...p.socketIds];
+  }
+
+  socketLeft(socketId: string) {
+    this.hostSocketIds.delete(socketId);
+    for (const p of this.players.values()) p.socketIds.delete(socketId);
+    this.changed();
+    this.checkAllLocked();
+    this.maybeCloseVote();
+  }
+
+  updateSettings(patch: Partial<Settings>) {
+    if (this.phase !== 'lobby') throw new GameError('Settings can only change in the lobby.');
+    const s = { ...this.settings };
+    if (patch.rounds !== undefined) s.rounds = Math.max(1, Math.min(20, Math.round(Number(patch.rounds)) || 6));
+    if (patch.answerSeconds !== undefined) s.answerSeconds = Math.max(15, Math.min(180, Math.round(Number(patch.answerSeconds)) || 60));
+    if (patch.mode !== undefined && (patch.mode === 'random' || patch.mode in MODE_INFO)) s.mode = patch.mode;
+    this.settings = s;
+    this.changed();
+  }
+
+  addCustomPrompt(text: string, kind: PromptKind, author: string) {
+    const clean = cleanAnswer(String(text ?? ''), 90);
+    if (clean.length < 3) throw new GameError('That prompt is a bit short.');
+    if (this.customQueue.length >= 50) throw new GameError('The custom prompt queue is full.');
+    this.customQueue.push({
+      id: `custom-${randomUUID().slice(0, 8)}`,
+      text: clean,
+      category: 'Custom',
+      kind: kind === 'one' ? 'one' : 'list',
+      custom: true,
+      author: cleanAnswer(author, MAX_NAME_LENGTH) || 'Host',
+    });
+    this.changed();
+  }
+
+  // ---------- game flow ----------
+
+  start() {
+    if (this.phase !== 'lobby' && this.phase !== 'final') throw new GameError('The game is already running.');
+    if (this.players.size < MIN_PLAYERS) throw new GameError(`You need at least ${MIN_PLAYERS} players (add practice bots to test).`);
+    for (const p of this.players.values()) p.score = 0;
+    this.round = null;
+    this.startRound(1);
+  }
+
+  private choosePromptAndMode(): { prompt: Prompt; mode: Mode } {
+    const playerCount = this.players.size;
+    let mode: Mode = this.settings.mode === 'random'
+      ? pick<Mode>(['classic', 'classic', 'single', 'rapid', 'partner'])
+      : this.settings.mode;
+    if (mode === 'partner' && playerCount < 4) mode = 'classic';
+
+    let prompt = this.customQueue.shift();
+    if (!prompt) {
+      // In random mode, sometimes deal a "one answer" prompt, which forces Single Shot.
+      const wantOne = mode === 'single' ? Math.random() < 0.5 : this.settings.mode === 'random' && Math.random() < 0.2;
+      const kind: PromptKind = wantOne ? 'one' : 'list';
+      let pool = BUILT_IN_PROMPTS.filter((p) => p.kind === kind && !this.usedPromptIds.has(p.id));
+      if (!pool.length) {
+        for (const p of BUILT_IN_PROMPTS) if (p.kind === kind) this.usedPromptIds.delete(p.id);
+        pool = BUILT_IN_PROMPTS.filter((p) => p.kind === kind);
+      }
+      prompt = pick(pool);
+      this.usedPromptIds.add(prompt.id);
+    }
+    if (prompt.kind === 'one') mode = 'single';
+    return { prompt, mode };
+  }
+
+  private startRound(number: number) {
+    const { prompt, mode } = this.choosePromptAndMode();
+    for (const p of this.players.values()) {
+      p.answers = [];
+      p.locked = p.isBot;
+      p.objectionsUsed = 0;
+      p.hasVoted = false;
+    }
+    this.round = {
+      number, mode, prompt,
+      deadline: Date.now() + this.settings.answerSeconds * 1000,
+      partners: mode === 'partner' ? makePartners([...this.players.keys()]) : [],
+      subs: [], merges: [], rejected: [], suggestions: [], groups: null, vote: null, lastVote: null, points: null, bonus: null,
+    };
+    this.phase = 'answering';
+    this.clearTimers();
+    this.answerTimer = setTimeout(() => this.endAnswering(), this.settings.answerSeconds * 1000 + 400);
+    this.changed();
+  }
+
+  setAnswers(playerId: string | null, answers: unknown) {
+    const p = this.getPlayer(playerId);
+    if (this.phase !== 'answering' || !this.round) return;
+    if (p.locked) return;
+    const count = MODE_INFO[this.round.mode].answers;
+    const list = Array.isArray(answers) ? answers : [];
+    const hadAnswers = p.answers.some(Boolean);
+    p.answers = Array.from({ length: count }, (_, i) => cleanAnswer(String(list[i] ?? ''), MAX_ANSWER_LENGTH));
+    if (hadAnswers !== p.answers.some(Boolean)) this.changed();
+  }
+
+  setLocked(playerId: string | null, locked: boolean, answers?: unknown) {
+    const p = this.getPlayer(playerId);
+    if (this.phase !== 'answering') throw new GameError('Answers are closed.');
+    if (answers !== undefined) {
+      p.locked = false;
+      this.setAnswers(playerId, answers);
+    }
+    if (locked && !p.answers.some(Boolean)) throw new GameError('Write at least one answer first.');
+    p.locked = locked;
+    this.changed();
+    this.checkAllLocked();
+  }
+
+  private checkAllLocked() {
+    if (this.phase !== 'answering') return;
+    const humans = this.connectedHumans();
+    if (humans.length > 0 && humans.every((p) => p.locked)) {
+      // Small delay so the last "locked in" animation is visible on the TV.
+      if (this.answerTimer) clearTimeout(this.answerTimer);
+      this.answerTimer = setTimeout(() => this.endAnswering(), 900);
+    }
+  }
+
+  endAnswering() {
+    if (this.phase !== 'answering' || !this.round) return;
+    const round = this.round;
+    this.clearTimers();
+    const count = MODE_INFO[round.mode].answers;
+
+    // Practice bots: copy some human answers (so matches happen) and fill the rest with noise.
+    const humanAnswers = this.humans().flatMap((p) => p.answers.filter(Boolean));
+    for (const bot of this.players.values()) {
+      if (!bot.isBot) continue;
+      bot.answers = Array.from({ length: count }, () =>
+        humanAnswers.length && Math.random() < 0.6 ? pick(humanAnswers) : pick(BOT_FILLER));
+    }
+
+    round.subs = [...this.players.values()]
+      .filter((p) => p.answers.some(Boolean))
+      .map((p) => ({ playerId: p.id, answers: p.answers.filter(Boolean) }));
+    this.regroup(round);
+    round.deadline = null;
+    this.phase = 'review';
+    this.changed();
+  }
+
+  /** Ask the room to merge 2+ piles into one. */
+  raiseObjection(playerId: string | null, groupIds: unknown) {
+    const round = this.requireReview(playerId);
+    const ids = [...new Set(Array.isArray(groupIds) ? groupIds.map(String) : [])];
+    if (ids.length < 2) throw new GameError('Pick at least two answers.');
+    if (ids.length > MAX_MERGE_PILES) throw new GameError(`You can merge up to ${MAX_MERGE_PILES} answers at once.`);
+    const piles = ids.map((id) => round.groups!.find((g) => g.id === id));
+    if (piles.some((g) => !g)) throw new GameError('Those answers changed. Try again.');
+    this.openVote(playerId!, 'merge', ids, piles.map((g) => g!.label));
+  }
+
+  /** Ask the room to undo the merges on a pile, splitting it back into its original spellings. */
+  raiseSplit(playerId: string | null, groupId: string) {
+    const round = this.requireReview(playerId);
+    const pile = round.groups!.find((g) => g.id === groupId);
+    if (!pile || pile.variants.length < 2) throw new GameError('That answer was never merged.');
+    const labels = pile.variants.map((key) => pile.members.find((m) => normalizeAnswer(m.raw) === key)?.raw ?? key);
+    this.openVote(playerId!, 'split', [pile.id], labels);
+  }
+
+  private requireReview(playerId: string | null): Round {
+    const p = this.getPlayer(playerId);
+    const round = this.round;
+    if (this.phase !== 'review' || !round?.groups) throw new GameError('You can only object while reviewing answers.');
+    if (round.vote) throw new GameError('A vote is already happening.');
+    if (p.objectionsUsed >= OBJECTIONS_PER_ROUND) throw new GameError('You are out of objections this round.');
+    return round;
+  }
+
+  private openVote(playerId: string, kind: VoteKind, groupIds: string[], labels: string[]) {
+    const p = this.getPlayer(playerId);
+    const round = this.round!;
+    p.objectionsUsed++;
+    round.vote = {
+      id: randomUUID().slice(0, 8),
+      kind, groupIds, labels,
+      byId: p.id,
+      votes: new Map([[p.id, true]]),
+      eligibleIds: new Set(this.connectedHumans().map((x) => x.id)),
+      deadline: Date.now() + VOTE_SECONDS * 1000,
+    };
+    p.hasVoted = true;
+    this.voteTimer = setTimeout(() => this.closeVote(), VOTE_SECONDS * 1000 + 300);
+    this.changed();
+    this.maybeCloseVote();
+  }
+
+  castVote(playerId: string | null, yes: boolean) {
+    const p = this.getPlayer(playerId);
+    const vote = this.round?.vote;
+    if (!vote) throw new GameError('There is no vote right now.');
+    if (!vote.eligibleIds.has(p.id)) throw new GameError('You joined after this vote started.');
+    vote.votes.set(p.id, !!yes);
+    p.hasVoted = true;
+    this.changed();
+    this.maybeCloseVote();
+  }
+
+  private maybeCloseVote() {
+    const vote = this.round?.vote;
+    if (!vote) return;
+    const stillHere = [...vote.eligibleIds].filter((id) => {
+      const p = this.players.get(id);
+      return p && this.connected(p);
+    });
+    if (stillHere.every((id) => vote.votes.has(id))) {
+      if (this.voteTimer) clearTimeout(this.voteTimer);
+      this.voteTimer = setTimeout(() => this.closeVote(), 1200);
+    }
+  }
+
+  closeVote() {
+    const round = this.round;
+    const vote = round?.vote;
+    if (!round || !vote) return;
+    if (this.voteTimer) clearTimeout(this.voteTimer);
+    this.voteTimer = null;
+    const yes = [...vote.votes.values()].filter(Boolean).length;
+    const no = vote.votes.size - yes;
+    const passed = yes > no;
+    if (passed && vote.kind === 'merge') {
+      for (const id of vote.groupIds.slice(1)) round.merges.push([vote.groupIds[0], id]);
+    } else if (passed && vote.kind === 'split') {
+      const uf = new Merges(round.merges);
+      round.merges = round.merges.filter(([a]) => uf.find(a) !== vote.groupIds[0]);
+    } else if (!passed && vote.kind === 'merge') {
+      round.rejected.push(vote.groupIds);
+    }
+    this.regroup(round);
+    round.lastVote = { id: vote.id, kind: vote.kind, labels: vote.labels, passed, yes, no };
+    round.vote = null;
+    for (const p of this.players.values()) p.hasVoted = false;
+    this.changed();
+  }
+
+  private regroup(round: Round) {
+    round.groups = buildGroups(round.subs, round.merges, round.mode);
+    round.suggestions = suggestMerges(round.groups, round.rejected);
+  }
+
+  finishReview() {
+    const round = this.round;
+    if (this.phase !== 'review' || !round?.groups) throw new GameError('Nothing to score yet.');
+    if (round.vote) this.closeVote();
+    const { points, bonus } = scoreRound(round.groups, [...this.players.keys()], round.mode, round.partners);
+    for (const [id, pts] of Object.entries(points)) {
+      const p = this.players.get(id);
+      if (p) p.score += pts;
+    }
+    round.points = points;
+    round.bonus = bonus;
+    this.phase = 'results';
+    this.changed();
+  }
+
+  next() {
+    if (this.phase === 'answering') return this.endAnswering();
+    if (this.phase === 'review') return this.finishReview();
+    if (this.phase !== 'results' || !this.round) throw new GameError('Nothing to advance.');
+    if (this.round.number >= this.settings.rounds) {
+      this.phase = 'final';
+      this.changed();
+    } else {
+      this.startRound(this.round.number + 1);
+    }
+  }
+
+  skipPrompt() {
+    if (this.phase !== 'answering' || !this.round) throw new GameError('You can only skip while answering.');
+    this.startRound(this.round.number);
+  }
+
+  backToLobby() {
+    this.clearTimers();
+    this.phase = 'lobby';
+    this.round = null;
+    for (const p of this.players.values()) p.score = 0;
+    this.changed();
+  }
+
+  clearTimers() {
+    if (this.answerTimer) clearTimeout(this.answerTimer);
+    if (this.voteTimer) clearTimeout(this.voteTimer);
+    this.answerTimer = this.voteTimer = null;
+  }
+
+  // ---------- views ----------
+
+  publicState(): RoomState {
+    const vip = this.vipId;
+    const round = this.round;
+    const players: PublicPlayer[] = [...this.players.values()].map((p) => ({
+      id: p.id, name: p.name, color: p.color, face: p.face, score: p.score,
+      connected: this.connected(p), isBot: p.isBot, isVip: p.id === vip,
+      locked: p.locked, hasAnswers: p.isBot || p.answers.some(Boolean),
+    }));
+    const active = players.filter((p) => p.connected);
+    return {
+      code: this.code,
+      phase: this.phase,
+      settings: this.settings,
+      players,
+      customPromptCount: this.customQueue.length,
+      hostConnected: this.hostSocketIds.size > 0,
+      serverNow: Date.now(),
+      round: round && {
+        number: round.number,
+        mode: round.mode,
+        answerCount: MODE_INFO[round.mode].answers,
+        prompt: round.prompt,
+        deadline: round.deadline,
+        lockedCount: active.filter((p) => p.locked).length,
+        activeCount: active.length,
+        partners: round.partners,
+        groups: round.groups,
+        vote: round.vote && {
+          id: round.vote.id,
+          kind: round.vote.kind,
+          groupIds: round.vote.groupIds,
+          labels: round.vote.labels,
+          byId: round.vote.byId,
+          yes: [...round.vote.votes.values()].filter(Boolean).length,
+          no: [...round.vote.votes.values()].filter((v) => !v).length,
+          voterIds: [...round.vote.votes.keys()],
+          eligible: round.vote.eligibleIds.size,
+          deadline: round.vote.deadline,
+        },
+        lastVote: round.lastVote,
+        suggestions: round.vote ? [] : round.suggestions,
+        pointsByPlayer: round.points,
+        bonusByPlayer: round.bonus,
+      },
+    };
+  }
+
+  youState(playerId: string): YouState | null {
+    const p = this.players.get(playerId);
+    if (!p) return null;
+    const team = this.round?.partners.find((t) => t.includes(p.id)) ?? [];
+    return {
+      id: p.id,
+      answers: p.answers,
+      locked: p.locked,
+      partnerIds: team.filter((x) => x !== p.id),
+      objectionsLeft: OBJECTIONS_PER_ROUND - p.objectionsUsed,
+      hasVoted: !!this.round?.vote?.votes.has(p.id),
+    };
+  }
+
+  tokenFor(playerId: string) {
+    return this.players.get(playerId)?.token ?? '';
+  }
+
+  hasPlayer(playerId: string) {
+    return this.players.has(playerId);
+  }
+}

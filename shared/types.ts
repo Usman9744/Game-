@@ -1,0 +1,164 @@
+// Types shared by the game server and the browser clients.
+
+export type Mode = 'classic' | 'single' | 'rapid' | 'partner';
+export type ModeSetting = Mode | 'random';
+export type Phase = 'lobby' | 'answering' | 'review' | 'results' | 'final';
+export type PromptKind = 'list' | 'one';
+
+export const MIN_PLAYERS = 3;
+export const MAX_PLAYERS = 12;
+export const MAX_ANSWER_LENGTH = 40;
+export const MAX_NAME_LENGTH = 14;
+export const OBJECTIONS_PER_ROUND = 2;
+export const VOTE_SECONDS = 20;
+
+export const MODE_INFO: Record<Mode, { label: string; answers: number; blurb: string; emoji: string }> = {
+  classic: { label: 'Classic', answers: 3, emoji: '🧠', blurb: 'Write 3 answers. Score for every answer someone else also wrote.' },
+  single: { label: 'Single Shot', answers: 1, emoji: '🎯', blurb: 'One answer only. Matches are worth double.' },
+  rapid: { label: 'Rapid Five', answers: 5, emoji: '⚡', blurb: 'Five quick answers. Shotgun the obvious ones!' },
+  partner: { label: 'Find Your Partner', answers: 3, emoji: '🤝', blurb: 'You’re paired up with a partner. +3 bonus for every answer you share with them.' },
+};
+
+export const SCORING = {
+  /** Each answer scores this many points per player in its pile (including you), if the pile has 2+ players. */
+  perPlayerInPile: 1,
+  singleShotMultiplier: 2,
+  partnerBonus: 3,
+};
+
+export interface Settings {
+  rounds: number;
+  answerSeconds: number;
+  mode: ModeSetting;
+}
+
+export const FACES = ['smile', 'grin', 'cool', 'wink', 'wow', 'sleepy', 'cat', 'nerd'] as const;
+export type Face = (typeof FACES)[number];
+export const COLORS = [
+  '#ff5d8f', '#ff9f1c', '#ffd23f', '#3ddc97', '#2ec4b6', '#4cc9f0',
+  '#6c8cff', '#a66cff', '#ff6bd6', '#c0ff4d', '#ff7b54', '#9aa5b1',
+] as const;
+export const COLOR_NAMES: Record<string, string> = {
+  '#ff5d8f': 'pink', '#ff9f1c': 'orange', '#ffd23f': 'yellow', '#3ddc97': 'mint', '#2ec4b6': 'teal', '#4cc9f0': 'sky blue',
+  '#6c8cff': 'blue', '#a66cff': 'purple', '#ff6bd6': 'magenta', '#c0ff4d': 'lime', '#ff7b54': 'coral', '#9aa5b1': 'grey',
+};
+
+export interface PublicPlayer {
+  id: string;
+  name: string;
+  color: string;
+  face: Face;
+  score: number;
+  connected: boolean;
+  isBot: boolean;
+  isVip: boolean;
+  /** Has locked in answers this round (answering phase only). */
+  locked: boolean;
+  /** Has submitted at least one non-empty answer this round. */
+  hasAnswers: boolean;
+}
+
+export interface Prompt {
+  id: string;
+  text: string;
+  category: string;
+  kind: PromptKind;
+  custom?: boolean;
+  author?: string;
+}
+
+export interface GroupMember {
+  playerId: string;
+  raw: string;
+}
+
+export interface AnswerGroup {
+  /** Stable id: the canonical normalized key of the pile. */
+  id: string;
+  label: string;
+  /** Distinct normalized spellings merged into this pile (more than one after an objection passes). */
+  variants: string[];
+  members: GroupMember[];
+  /** Points each member gets from this pile (before partner bonus). */
+  points: number;
+}
+
+export const MAX_MERGE_PILES = 5;
+
+/** "merge" joins 2+ piles into one; "split" undoes earlier merges on a pile. */
+export type VoteKind = 'merge' | 'split';
+
+export interface VoteState {
+  id: string;
+  kind: VoteKind;
+  groupIds: string[];
+  /** Pile labels (merge) or the spellings that would be separated again (split). */
+  labels: string[];
+  byId: string;
+  yes: number;
+  no: number;
+  voterIds: string[];
+  eligible: number;
+  deadline: number;
+}
+
+export interface VoteResult {
+  id: string;
+  kind: VoteKind;
+  labels: string[];
+  passed: boolean;
+  yes: number;
+  no: number;
+}
+
+export interface MergeSuggestion {
+  groupIds: [string, string];
+  labels: [string, string];
+  reason: 'plural' | 'article' | 'typo' | 'contains';
+}
+
+export interface RoundPublic {
+  number: number;
+  mode: Mode;
+  answerCount: number;
+  prompt: Prompt;
+  deadline: number | null;
+  lockedCount: number;
+  activeCount: number;
+  /** Pairs (or a trio) of player ids for partner rounds. */
+  partners: string[][];
+  groups: AnswerGroup[] | null;
+  vote: VoteState | null;
+  lastVote: VoteResult | null;
+  /** Piles that look like the same answer (plural, typo, "the", one inside the other). */
+  suggestions: MergeSuggestion[];
+  /** Points earned this round, once the round is scored. */
+  pointsByPlayer: Record<string, number> | null;
+  bonusByPlayer: Record<string, number> | null;
+}
+
+export interface RoomState {
+  code: string;
+  phase: Phase;
+  settings: Settings;
+  players: PublicPlayer[];
+  round: RoundPublic | null;
+  customPromptCount: number;
+  hostConnected: boolean;
+  serverNow: number;
+}
+
+export interface YouState {
+  id: string;
+  answers: string[];
+  locked: boolean;
+  partnerIds: string[];
+  objectionsLeft: number;
+  hasVoted: boolean;
+}
+
+export interface Ack<T = unknown> {
+  ok: boolean;
+  error?: string;
+  data?: T;
+}

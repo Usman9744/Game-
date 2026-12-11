@@ -1,1 +1,252 @@
-# Game-
+# 🧠 Great Minds — think alike, score together
+
+A phone-controlled party game for **3–12 players**. One screen (TV, laptop or projector) shows the
+prompt; everyone answers secretly on their phone. Answers fly out of each player's head and pile up
+on the big screen, and **you only score when other people wrote the same thing**.
+
+No app, no accounts: friends join with a 4-letter room code, an invite link or a QR code.
+
+---
+
+## Quick start
+
+Requires **Node.js 18+** (Windows, macOS or Linux).
+
+```bash
+npm install
+npm run play          # builds the app and starts the server on port 3000
+```
+
+Then:
+
+1. On the TV/laptop, open **http://localhost:3000/host**.
+2. Players open the address shown on screen (e.g. `http://192.168.1.23:3000`) on their phones and
+   type the room code, **or scan the QR code**, **or** open the invite link
+   (📋 *Copy invite link* on the lobby screen).
+3. Once 3+ players are in, press **Start game** (on the TV, or 👑 from the VIP's phone).
+
+> When the host page is opened on `localhost`, the join address and QR code automatically switch to
+> your computer's Wi-Fi IP so phones can reach it.
+
+### Windows notes
+
+- Run the commands in PowerShell or Command Prompt from the project folder. If PowerShell says
+  *"running scripts is disabled"*, run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once.
+- The first time, **Windows Firewall** asks about Node.js: allow it on **Private networks**.
+- Set your Wi-Fi to **Private** (Settings → Network & internet → Wi-Fi → your network). Phones
+  can't connect while it is Public.
+- If the TV shows the wrong address (VPN, WSL or VirtualBox adapters), find your Wi-Fi
+  **IPv4 Address** with `ipconfig` and pin it:
+  `$env:PUBLIC_URL="http://192.168.1.23:3000"; npm start`
+- Environment variables in PowerShell use `$env:NAME="value"; command`, e.g. `$env:PORT=4000; npm run play`.
+
+### HTTPS on your Wi-Fi (optional, recommended for phones)
+
+```bash
+npm run play:https    # https://localhost:3000/host — phones use https://<your-ip>:3000
+```
+
+Browsers only enable some features on secure (HTTPS) pages, so this mode works better on phones:
+
+| Feature | Plain HTTP on Wi-Fi | HTTPS mode |
+|---|---|---|
+| Keep phone screens awake | Fallback: a tiny silent looping video (works on most phones) | Proper Screen Wake Lock |
+| Copy / share invite link | Fallback copy method | Native share sheet + clipboard |
+| Haptics (Android) | ✓ | ✓ |
+| Haptics (iPhone, iOS 18+) | On taps | On taps |
+
+The certificate is self-signed and generated automatically (stored in `.cert/`, covering `localhost`
+and your Wi-Fi IP). **Each device shows a warning once.** On Android/desktop choose
+*Advanced → Proceed*; on iPhone, *Show Details → visit this website*. A tunnel such as ngrok
+(below) gives a real HTTPS certificate with no warning.
+
+> iPhones have no vibration API. On iOS 18+ the game uses the system haptic for taps
+> (locking in, voting, merging); background events like a vote starting can't buzz an iPhone.
+
+### Development mode (hot reload)
+
+```bash
+npm run dev
+```
+
+This runs the game server on `:3000` and the Vite dev server on `:5173` (it proxies the WebSocket and
+API traffic to the game server). Open **http://localhost:5173/host**. Phones on the same Wi-Fi use
+`http://<your-ip>:5173`. Both addresses are printed in the terminal.
+
+### Testing alone
+
+- **🤖 Add practice bot** in the lobby fills seats with bots. They borrow some real answers, so
+  piles still form.
+- **➕ Test player tab** opens a phone view in a new tab. Every tab is a separate player (even in
+  the same browser) and keeps its seat if refreshed.
+- Shrink the tabs or use your browser's device toolbar to see the mobile layout.
+
+### Other commands
+
+```bash
+npm test          # unit tests: matching, suggestions, scoring, merge/split votes
+npm run test:e2e  # browser tests: full games with a TV + several phones (see below)
+npm run test:all  # both
+npm run typecheck # TypeScript check
+npm run build     # production build into dist/
+npm start         # serve dist/ + realtime server (after build)
+npm run start:https  # same, over HTTPS
+```
+
+**Browser tests** use Playwright. Install its browser once with `npx playwright install chromium`
+(or point `CHROMIUM_PATH` at an existing Chromium). The tests build the app, start a server on port
+3100, and play real games in several browser windows:
+
+- a full round with auto-matching, a merge suggestion, a 3-way merge vote and correct scores
+- a split vote that undoes a merge
+- several players in one browser (separate tabs) plus refreshing the TV and phones
+- a mid-round refresh keeps your typed answers
+- reduced motion turns off the reveal animation
+- buttons and inputs have accessible names; screen-reader announcements are present
+
+Set `PORT=4000` to change the port.
+
+---
+
+## Playing over the internet (remote friends)
+
+The server serves the whole game on one port, so any tunnel or host works:
+
+**Tunnel from your laptop (quickest):**
+
+```bash
+npm run play
+# in another terminal, e.g. with ngrok or Cloudflare Tunnel:
+ngrok http 3000
+#   or: cloudflared tunnel --url http://localhost:3000
+```
+
+Restart with the public URL so the QR code and invite link use it:
+
+```bash
+PUBLIC_URL=https://your-tunnel.ngrok-free.app npm start
+```
+
+Share the screen showing `/host` on your video call (or have everyone open the host page on a
+shared screen), and send friends the invite link.
+
+**Deploy to Render (free, public HTTPS link):** this repo includes `render.yaml`.
+In Render choose **New → Blueprint**, pick the repository, and click **Apply**. The game is then live at
+`https://<name>.onrender.com`. Open `/host` there on the TV; the QR code and invite link use
+that address automatically. Free instances sleep after ~15 minutes without traffic (the first visit
+after that takes up to a minute) and sleeping ends any game in progress.
+
+**Other hosts:** any Node host that supports WebSockets (Railway, Fly.io, a VPS…). Use
+`npm ci --include=dev && npm run build` as the build command and `npm start` as the start command,
+and set `PUBLIC_URL` to the deployed URL. Rooms live in memory, so run a single instance.
+
+> Windows: `PUBLIC_URL=... npm start` is bash syntax. In PowerShell use
+> `$env:PUBLIC_URL="https://..."; npm start`.
+
+---
+
+## How to play
+
+1. **Prompt:** the TV shows something like *"NAME 3 — Pizza toppings"*.
+2. **Answer:** type your answers on your phone and tap **Lock in**. You can **Edit** until the timer
+   ends. Unlocked answers still count when time runs out. The round ends early once everyone has
+   locked in.
+3. **Reveal:** answers fly out of each player's head and stack into piles of matching answers.
+4. **Objection!** If piles should count as one (`pizza` vs `pepperoni pizza`, `Taco` / `tacos` /
+   `tako`…), any player taps **⚖️ Object**, picks **2–5 piles** and calls a vote. Everyone votes
+   **Same** or **Different** on their phone. A majority merges them all into one pile; a tie changes
+   nothing.
+   - **Suggestions:** the game spots likely near-misses (plurals, typos, a leading "the", one answer
+     inside another) and lists them on the TV and phones. One tap on **Vote to merge** starts
+     that vote. Pairs the room rejected stop being suggested.
+   - **Undo:** a merged pile shows **✂️ Split** on phones. A passed split vote puts the
+     spellings back into separate piles.
+   - Each player can call 2 votes per round.
+5. **Score:** the host (or VIP) taps **Score it!**. Points appear over everyone's heads and the
+   standings update.
+6. After the last round there's a podium with confetti. **Play again** keeps the same players.
+
+### Scoring
+
+| Situation | Points |
+|---|---|
+| Your answer is in a pile with *N* players (N ≥ 2) | **N** points |
+| Nobody else wrote your answer | 0 |
+| Single Shot round | pile points **× 2** |
+| Find Your Partner: you and your partner share an answer | **+3** each, per shared answer |
+
+A player counts once per pile, so writing "pizza" twice doesn't double-dip.
+
+**Matching rules:** answers match automatically when they're the same **ignoring capitals, spaces,
+accents and punctuation**: `Pizza!` = `pizza`, `Café` = `cafe`, `Spider-Man` = `spiderman`,
+`ice cream` = `icecream`, `Mac & Cheese` = `mac and cheese`. Answers made only of emoji still work.
+Plurals, typos and synonyms are **not** merged automatically. The game suggests them and the
+group votes.
+
+### Modes
+
+| Mode | Answers | Notes |
+|---|---|---|
+| 🧠 **Classic** | 3 | The default |
+| 🎯 **Single Shot** | 1 | Matches score double. "One answer" prompts always play as Single Shot |
+| ⚡ **Rapid Five** | 5 | Shotgun the obvious answers |
+| 🤝 **Find Your Partner** | 3 | Players are randomly paired (a trio if the count is odd). +3 bonus per answer shared with your partner. Needs 4+ players; otherwise falls back to Classic |
+| 🎲 **Mix it up** | — | A random mode each round (default) |
+
+### Custom prompts
+
+Anyone can add prompts, in the lobby on the TV or at any time from a phone (**✏️ Prompt** in the
+header). Custom prompts go to the front of the queue. Tick *Single answer only* for prompts like
+"The best thing about Dave".
+
+### Host controls
+
+- **TV:** Start, Skip prompt, End timer now, Score it, Next round. Keyboard: **Enter / Space / →**
+  advances during review and results.
+- **👑 VIP:** the first connected player gets a crown and can start and advance the game from their
+  phone, which is useful when the TV is across the room or you're playing remotely.
+- Hover over a player in the lobby and click ✕ to remove them.
+- **Keyboard and screen readers:** every control has a label, focus is always visible, and phase
+  changes (new prompt, reveal, vote, your score) are announced.
+- **Reduced motion:** if the device's "reduce motion" setting is on, the fly-out, bobbing,
+  wobble and confetti animations are turned off.
+- **Players aren't told apart by colour alone:** names appear next to heads everywhere answers are listed.
+- Screens stay awake during a game. The font is bundled, so the game looks the same offline.
+- Refreshing any page is safe. The host screen and phones reconnect to the same room and seat
+  automatically.
+
+---
+
+## Project structure
+
+```
+great-minds/
+├─ server/
+│  ├─ index.ts        Express + Socket.IO: rooms, events, static hosting, LAN address discovery
+│  └─ room.ts         Authoritative game state machine (lobby → answering → review → results → final)
+├─ shared/            Used by both server and client
+│  ├─ types.ts        State shapes, modes, scoring constants
+│  ├─ scoring.ts      Normalization, pile grouping, merge (union-find), scoring, partner pairing
+│  ├─ suggest.ts      Near-miss detection (plural / typo / article / contains) for merge suggestions
+│  └─ prompts.ts      Built-in deck: 159 prompts across 10 categories
+├─ src/               React + Tailwind client
+│  ├─ App.tsx         Routes: /  ·  /host[/CODE]  ·  /play/CODE  ·  /CODE
+│  ├─ host/           TV screens: Lobby (QR, settings), Answering, Reveal (+ vote overlay), Final podium
+│  ├─ player/         Phone screens: Join, Lobby, Answer, Review/Objection/Vote, Results, Final
+│  ├─ components/     SVG character heads, timers, shared UI
+│  └─ lib/            Socket client + reconnect, game state, sounds, join URL, haptics,
+│                     keep-awake, copy/share
+├─ public/            Favicon + tiny silent videos used to keep phones awake on plain HTTP
+└─ tests/
+   ├─ unit/           Vitest: matching, suggestions, scoring, merge/split votes on the server
+   └─ e2e/            Playwright: real games with a TV and several phones
+```
+
+**Stack:** React 19, TypeScript, Tailwind CSS v4, Vite, Node + Express, Socket.IO.
+
+**How sync works:** the server is the single source of truth. Every change sends each connected
+device a fresh snapshot of the room. Snapshots are tailored per device, so nobody can see other
+players' answers before the reveal. Timers use server timestamps with a clock-offset correction,
+so every device counts down together. If a network blocks WebSockets, the client falls back to
+HTTP long-polling automatically. Rooms are kept in memory and cleaned up 30 minutes after
+everyone leaves.

@@ -1,0 +1,305 @@
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { SCORING, VOTE_SECONDS, type AnswerGroup, type PublicPlayer, type RoomState } from '../../shared/types';
+import { Head } from '../components/Head';
+import { ModeBadge, PromptText, TimerRing, prefersReducedMotion } from '../components/ui';
+import { useCountdown } from '../lib/useGame';
+import { sfx } from '../lib/sound';
+import type { HostAct } from './HostApp';
+
+export default function HostReveal({ room, offset, act }: { room: RoomState; offset: number; act: HostAct }) {
+  const round = room.round!;
+  const groups = round.groups ?? [];
+  const piles = groups.filter((g) => g.members.length > 1);
+  const lone = groups.filter((g) => g.members.length === 1);
+  const byId = useMemo(() => new Map(room.players.map((p) => [p.id, p])), [room.players]);
+  const scored = room.phase === 'results';
+
+  // ---- Fly-out animation: every answer chip starts at its owner's head and lands in its pile. ----
+  const headRefs = useRef(new Map<string, HTMLDivElement | null>());
+  const boardRef = useRef<HTMLDivElement>(null);
+  const animatedFor = useRef('');
+  const roundKey = `${round.number}-${round.prompt.id}`;
+
+  // Reveal order: lone answers first, then piles from smallest to biggest (the crowd favourite lands last).
+  const order = useMemo(() => {
+    const seq: string[] = [];
+    for (const g of lone) seq.push(g.id);
+    for (const g of [...piles].reverse()) seq.push(g.id);
+    return new Map(seq.map((id, i) => [id, i]));
+  }, [lone, piles]);
+
+  useLayoutEffect(() => {
+    const board = boardRef.current;
+    if (!board || animatedFor.current === roundKey || groups.length === 0) return;
+    animatedFor.current = roundKey;
+    const chips = [...board.querySelectorAll<HTMLElement>('[data-owner]')];
+    chips.sort((a, b) => Number(a.dataset.order) - Number(b.dataset.order));
+    if (prefersReducedMotion()) return; // answers simply appear in place
+    const stagger = Math.max(45, Math.min(160, 5500 / Math.max(1, chips.length)));
+    const timers: number[] = [];
+    chips.forEach((chip, i) => {
+      const head = headRefs.current.get(chip.dataset.owner!);
+      const delay = 400 + i * stagger;
+      if (head) {
+        const h = head.getBoundingClientRect();
+        const c = chip.getBoundingClientRect();
+        const dx = h.left + h.width / 2 - (c.left + c.width / 2);
+        const dy = h.top + h.height / 2 - (c.top + c.height / 2);
+        chip.animate(
+          [
+            { transform: `translate(${dx}px, ${dy}px) scale(.2) rotate(-25deg)`, opacity: 0 },
+            { transform: `translate(${dx * 0.4}px, ${dy * 0.4 - 60}px) scale(1.15) rotate(8deg)`, opacity: 1, offset: 0.55 },
+            { transform: 'none', opacity: 1 },
+          ],
+          { duration: 750, delay, easing: 'cubic-bezier(.25,.8,.3,1)', fill: 'backwards' },
+        );
+      }
+      timers.push(window.setTimeout(() => sfx.pop(i), delay + 500));
+    });
+    // Pile cards fade in just before their first chip lands.
+    board.querySelectorAll<HTMLElement>('[data-pile-order]').forEach((el) => {
+      const first = Number(el.dataset.pileFirst);
+      el.animate([{ opacity: 0, transform: 'scale(.8)' }, { opacity: 1, transform: 'none' }],
+        { duration: 400, delay: 400 + first * stagger, fill: 'backwards', easing: 'ease-out' });
+    });
+    return () => timers.forEach(clearTimeout);
+  }, [roundKey, groups.length]);
+
+  // Index of the first chip of each pile in the reveal sequence (for the pile card fade-in).
+  const chipIndexStart = useMemo(() => {
+    const m = new Map<string, number>();
+    let n = 0;
+    const seq = [...groups].sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
+    for (const g of seq) { m.set(g.id, n); n += g.members.length; }
+    return m;
+  }, [groups, order]);
+
+  // ---- Vote result banner ----
+  const [banner, setBanner] = useState<typeof round.lastVote>(null);
+  const seenVote = useRef(round.lastVote?.id);
+  useEffect(() => {
+    const lv = round.lastVote;
+    if (!lv || lv.id === seenVote.current) return;
+    seenVote.current = lv.id;
+    setBanner(lv);
+    if (lv.passed) sfx.merge(); else sfx.reject();
+    const t = setTimeout(() => setBanner(null), 3500);
+    return () => clearTimeout(t);
+  }, [round.lastVote]);
+
+  const voteId = round.vote?.id;
+  useEffect(() => { if (voteId) sfx.objection(); }, [voteId]);
+
+  const standings = [...room.players].sort((a, b) => b.score - a.score);
+  const isLast = round.number >= room.settings.rounds;
+
+  return (
+    <div className="flex h-full flex-col gap-3 px-6 pb-5 pt-3">
+      {/* Prompt recap */}
+      <div className="flex items-center justify-between gap-4">
+        <div className="text-xl opacity-80">Round {round.number}/{room.settings.rounds}</div>
+        <div className="min-w-0 flex-1 [&_div:nth-child(2)]:text-4xl"><PromptText prompt={round.prompt} answerCount={round.answerCount} /></div>
+        <ModeBadge mode={round.mode} className="text-lg" />
+      </div>
+
+      {/* Heads row: answers fly out of these */}
+      <div className="flex flex-wrap justify-center gap-3">
+        {room.players.map((p) => {
+          const pts = round.pointsByPlayer?.[p.id] ?? 0;
+          return (
+            <div key={p.id} className="relative flex w-24 flex-col items-center">
+              <Head ref={(el) => { headRefs.current.set(p.id, el); }} color={p.color} face={p.face} size={64} crown={p.isVip} dim={!p.connected} />
+              <div className="w-full truncate text-center text-sm font-semibold">{p.name}</div>
+              {scored && (
+                <>
+                  <div className="text-sm opacity-70">{p.score} pts</div>
+                  {pts > 0 && (
+                    <div className="anim-float absolute top-3 font-display text-3xl font-bold text-sun" style={{ animationDelay: '.3s' }}>
+                      +{pts}
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      <div className={`grid min-h-0 flex-1 gap-4 ${scored ? 'lg:grid-cols-[1fr_300px]' : ''}`}>
+        {/* Piles */}
+        <div ref={boardRef} className="no-scrollbar min-h-0 overflow-y-auto">
+          {groups.length === 0 && <div className="grid h-full place-items-center text-2xl opacity-60">Nobody answered! 🦗</div>}
+          <div className="flex flex-wrap content-start justify-center gap-6 pt-4">
+            {piles.map((g) => (
+              <Pile key={g.id} group={g} byId={byId} scored={scored} order={order.get(g.id) ?? 0}
+                firstChip={chipIndexStart.get(g.id) ?? 0} mode={round.mode} partners={round.partners} />
+            ))}
+          </div>
+          {lone.length > 0 && (
+            <div className="mt-5">
+              <div className="mb-2 text-center font-semibold uppercase tracking-widest opacity-50">Lone thinkers · 0 pts</div>
+              <div className="flex flex-wrap justify-center gap-2">
+                {lone.map((g) => {
+                  const m = g.members[0];
+                  const p = byId.get(m.playerId);
+                  return (
+                    <div key={g.id} data-owner={m.playerId} data-order={order.get(g.id)}
+                      className="flex items-center gap-1.5 rounded-full bg-white/10 py-1 pl-1 pr-4 text-2xl">
+                      {p && <Head color={p.color} face={p.face} size={34} />}
+                      {m.raw}
+                      <span className="text-base opacity-60">· {p?.name}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Standings (after scoring) */}
+        {scored && (
+          <aside className="panel anim-pop flex min-h-0 flex-col gap-2 overflow-y-auto p-4">
+            <div className="text-xl font-bold">Standings</div>
+            {standings.map((p, i) => (
+              <div key={p.id} className="flex items-center gap-2 rounded-2xl bg-white/5 px-2 py-1.5">
+                <div className="w-6 text-center font-bold opacity-70">{i + 1}</div>
+                <Head color={p.color} face={p.face} size={30} />
+                <div className="min-w-0 flex-1 truncate font-semibold">{p.name}</div>
+                {(round.pointsByPlayer?.[p.id] ?? 0) > 0 && <div className="text-sm font-bold text-mint">+{round.pointsByPlayer![p.id]}</div>}
+                <div className="w-10 text-right font-display text-xl font-bold">{p.score}</div>
+              </div>
+            ))}
+          </aside>
+        )}
+      </div>
+
+      {/* Footer controls */}
+      <div className="flex items-center justify-between gap-4">
+        {scored ? (
+          <div className="text-lg opacity-75">Points: each answer scores 1 per player in its pile{round.mode === 'single' ? ' (×2 in Single Shot)' : ''}{round.mode === 'partner' ? ` · +${SCORING.partnerBonus} partner bonus` : ''}.</div>
+        ) : (
+          <div className="flex min-w-0 flex-col gap-1 text-lg">
+            {round.suggestions.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-semibold text-sun">🔍 Possible matches:</span>
+                {round.suggestions.map((s) => (
+                  <span key={s.groupIds.join()} className="rounded-full bg-white/10 px-3 py-0.5">“{s.labels[0]}” + “{s.labels[1]}”</span>
+                ))}
+              </div>
+            )}
+            <div className="opacity-85">
+              🙋 Same thing? Tap <b className="text-sun">Object</b> on your phone to merge piles, or <b className="text-sun">Split</b> to undo a merge. The room votes.
+            </div>
+          </div>
+        )}
+        <button className="btn btn-pink shrink-0 px-8 text-2xl" onClick={() => act('game:next')} disabled={!!round.vote}>
+          {scored ? (isLast ? 'Final results 🏆' : 'Next round →') : 'Score it! →'}
+        </button>
+      </div>
+
+      {round.vote && <VoteOverlay room={room} offset={offset} byId={byId} />}
+
+      {banner && (
+        <div className="pointer-events-none absolute inset-x-0 top-1/3 z-40 flex justify-center">
+          <div className={`anim-slam card px-10 py-6 text-center ${banner.passed ? '!bg-mint' : '!bg-bubble'}`}>
+            <div className="font-display text-5xl font-bold">
+              {banner.passed ? (banner.kind === 'split' ? 'SPLIT! ✂️' : 'MERGED! 🤝') : 'OVERRULED! 🙅'}
+            </div>
+            <div className="mt-2 text-2xl">
+              {banner.labels.map((l) => `“${l}”`).join(banner.kind === 'split' ? (banner.passed ? ' ≠ ' : ' = ') : (banner.passed ? ' = ' : ' ≠ '))}
+              {' '}· {banner.yes}–{banner.no}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Pile({ group, byId, scored, order, firstChip, mode, partners }: {
+  group: AnswerGroup;
+  byId: Map<string, PublicPlayer>;
+  scored: boolean;
+  order: number;
+  firstChip: number;
+  mode: string;
+  partners: string[][];
+}) {
+  const size = group.members.length;
+  const merged = group.variants.length > 1;
+  const partnerMatch = mode === 'partner' && partners.some((t) => t.filter((id) => group.members.some((m) => m.playerId === id)).length >= 2);
+  return (
+    <div data-pile-order={order} data-pile-first={firstChip}
+      className={`card relative flex min-w-[280px] max-w-[420px] flex-col gap-3 p-5 ${scored ? '' : ''}`}
+      style={{ transform: `rotate(${((order * 7) % 5) - 2}deg)` }}>
+      <div className="absolute -right-3 -top-3 grid h-16 w-16 place-items-center rounded-full border-[3px] border-ink bg-sun font-display text-2xl font-bold">
+        ×{size}
+      </div>
+      <div className="pr-10 font-display text-5xl font-bold leading-tight break-words">{group.label}</div>
+      {merged && <div className="text-xs font-semibold uppercase tracking-wider text-grape">🤝 merged by vote</div>}
+      <div className="flex flex-wrap gap-1.5">
+        {group.members.map((m) => {
+          const p = byId.get(m.playerId);
+          const showRaw = merged; // only merged piles hold genuinely different spellings
+          return (
+            <div key={m.playerId} data-owner={m.playerId} data-order={order}
+              className="flex items-center gap-1 rounded-full bg-ink/8 py-0.5 pl-0.5 pr-2.5 text-base font-semibold">
+              {p && <Head color={p.color} face={p.face} size={30} />}
+              <span>{p?.name ?? '?'}</span>
+              {showRaw && <span className="font-normal opacity-60">“{m.raw}”</span>}
+            </div>
+          );
+        })}
+      </div>
+      {scored && (
+        <div className="anim-pop mt-1 rounded-xl bg-mint/40 px-2 py-1 text-center text-xl font-bold">
+          +{group.points} each{partnerMatch ? ` · 🤝 +${SCORING.partnerBonus} partners` : ''}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function VoteOverlay({ room, offset, byId }: { room: RoomState; offset: number; byId: Map<string, PublicPlayer> }) {
+  const vote = room.round!.vote!;
+  const seconds = useCountdown(vote.deadline, offset);
+  const by = byId.get(vote.byId);
+  const voted = new Set(vote.voterIds);
+  const voters = room.players.filter((p) => !p.isBot && p.connected);
+  return (
+    <div className="absolute inset-0 z-30 grid place-items-center bg-night/85 backdrop-blur-sm">
+      <div className="flex flex-col items-center gap-6 text-center">
+        <div className="anim-slam font-display text-8xl font-bold text-bubble drop-shadow-[0_6px_0_#1b1640]">OBJECTION!</div>
+        {by && (
+          <div className="flex items-center gap-3 text-2xl">
+            <Head color={by.color} face={by.face} size={48} className="anim-wiggle" /> <b>{by.name}</b>
+            {vote.kind === 'split' ? ' wants to split this pile back up:' : ' says these are the same:'}
+          </div>
+        )}
+        <div className="flex max-w-[90vw] flex-wrap items-center justify-center gap-4">
+          {vote.labels.map((label, i) => (
+            <div key={label + i} className="flex items-center gap-4">
+              {i > 0 && <div className="text-5xl" aria-hidden="true">{vote.kind === 'split' ? '✂️' : '⇄'}</div>}
+              <div className="card px-8 py-5 font-display text-5xl font-bold">{label}</div>
+            </div>
+          ))}
+        </div>
+        <div className="text-2xl opacity-80">
+          Vote on your phone: {vote.kind === 'split' ? 'split them into separate piles?' : `merge ${vote.labels.length > 2 ? 'them all' : 'them'} into one pile?`}
+        </div>
+        <div className="flex items-center gap-8">
+          <div className="font-display text-4xl font-bold text-mint">✓ {vote.yes}</div>
+          <TimerRing seconds={seconds} total={VOTE_SECONDS} size={90} />
+          <div className="font-display text-4xl font-bold text-bubble">✗ {vote.no}</div>
+        </div>
+        <div className="flex flex-wrap justify-center gap-2">
+          {voters.map((p) => (
+            <div key={p.id} className={`flex items-center gap-1 rounded-full px-2 py-1 ${voted.has(p.id) ? 'bg-white/20' : 'bg-white/5 opacity-50'}`}>
+              <Head color={p.color} face={p.face} size={24} /> {p.name} {voted.has(p.id) ? '✓' : '…'}
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}

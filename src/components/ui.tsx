@@ -1,0 +1,169 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { MODE_INFO, type Mode, type Prompt, type PublicPlayer } from '../../shared/types';
+import { Head } from './Head';
+import { isMuted, setMuted } from '../lib/sound';
+
+export const prefersReducedMotion = () =>
+  typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+/**
+ * Screen-reader announcements (visually hidden). Pass a message that changes when something
+ * important happens: a new round, the reveal, a vote, the score.
+ */
+export function Announcer({ message }: { message: string }) {
+  return <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">{message}</div>;
+}
+
+export function Logo({ size = 'md' }: { size?: 'sm' | 'md' | 'lg' }) {
+  const text = size === 'lg' ? 'text-6xl md:text-7xl' : size === 'md' ? 'text-4xl' : 'text-2xl';
+  const head = size === 'lg' ? 56 : size === 'md' ? 38 : 26;
+  return (
+    <div className="flex items-center gap-3 select-none" role="img" aria-label="Great Minds">
+      <div className="relative" style={{ width: head * 1.5, height: head }}>
+        <div className="absolute left-0 top-0"><Head color="#ff5d8f" face="grin" size={head} /></div>
+        <div className="absolute top-0" style={{ left: head * 0.5 }}><Head color="#ffd23f" face="grin" size={head} /></div>
+      </div>
+      <div className={`font-display font-bold leading-none tracking-tight ${text}`}>
+        Great <span className="text-sun">Minds</span>
+      </div>
+    </div>
+  );
+}
+
+export function ModeBadge({ mode, className = '' }: { mode: Mode; className?: string }) {
+  const info = MODE_INFO[mode];
+  return (
+    <span className={`inline-flex items-center gap-1.5 rounded-full bg-white/12 px-3 py-1 font-semibold ${className}`}>
+      <span>{info.emoji}</span>{info.label}
+    </span>
+  );
+}
+
+/** "NAME 3" + the prompt text. */
+export function PromptText({ prompt, answerCount, big }: { prompt: Prompt; answerCount: number; big?: boolean }) {
+  const lead = prompt.kind === 'one' ? 'One answer' : `Name ${answerCount}`;
+  return (
+    <div className="text-center">
+      <div className={`font-bold uppercase tracking-[0.2em] text-bubble ${big ? 'text-2xl md:text-3xl' : 'text-sm'}`}>{lead}</div>
+      <div className={`font-display font-bold leading-tight ${big ? 'text-5xl md:text-7xl mt-2' : 'text-2xl mt-1'}`}>
+        {prompt.text}
+      </div>
+      {prompt.custom && (
+        <div className={`mt-2 opacity-70 ${big ? 'text-xl' : 'text-xs'}`}>✏️ custom prompt by {prompt.author}</div>
+      )}
+    </div>
+  );
+}
+
+export function TimerRing({ seconds, total, size = 120 }: { seconds: number; total: number; size?: number }) {
+  const r = 44;
+  const c = 2 * Math.PI * r;
+  const frac = total ? Math.min(1, seconds / total) : 0;
+  const urgent = seconds <= 10;
+  return (
+    <div className={`relative ${urgent && seconds > 0 ? 'anim-wiggle' : ''}`} style={{ width: size, height: size }}
+      role="timer" aria-label={`${seconds} seconds left`}>
+      <svg viewBox="0 0 100 100" width={size} height={size} className="-rotate-90">
+        <circle cx="50" cy="50" r={r} fill="#1b1640" stroke="rgba(255,255,255,.12)" strokeWidth="10" />
+        <circle
+          cx="50" cy="50" r={r} fill="none" strokeWidth="10" strokeLinecap="round"
+          stroke={urgent ? '#ff5d8f' : '#ffd23f'} strokeDasharray={c} strokeDashoffset={c * (1 - frac)}
+          style={{ transition: 'stroke-dashoffset .25s linear' }}
+        />
+      </svg>
+      <div className="absolute inset-0 grid place-items-center font-display font-bold" style={{ fontSize: size * 0.34 }}>
+        {seconds}
+      </div>
+    </div>
+  );
+}
+
+export function TimerBar({ seconds, total }: { seconds: number; total: number }) {
+  const frac = total ? Math.min(1, seconds / total) : 0;
+  return (
+    <div className="h-3 w-full overflow-hidden rounded-full bg-white/10" aria-hidden="true">
+      <div
+        className={`h-full rounded-full ${seconds <= 10 ? 'bg-bubble' : 'bg-sun'}`}
+        style={{ width: `${frac * 100}%`, transition: 'width .25s linear' }}
+      />
+    </div>
+  );
+}
+
+export function PlayerTag({ player, size = 56, children }: { player: PublicPlayer; size?: number; children?: ReactNode }) {
+  return (
+    <div className="flex flex-col items-center gap-1" style={{ width: size + 36 }}>
+      <Head color={player.color} face={player.face} size={size} crown={player.isVip} dim={!player.connected} />
+      <div className="w-full truncate text-center text-sm font-semibold leading-tight">{player.name}</div>
+      {children}
+    </div>
+  );
+}
+
+export function MuteButton() {
+  const [m, setM] = useState(isMuted());
+  return (
+    <button
+      className="rounded-full bg-white/10 px-3 py-2 text-lg hover:bg-white/20"
+      title={m ? 'Unmute' : 'Mute'}
+      aria-label={m ? 'Unmute sounds' : 'Mute sounds'}
+      aria-pressed={m}
+      onClick={() => { setMuted(!m); setM(!m); }}
+    >
+      {m ? '🔇' : '🔊'}
+    </button>
+  );
+}
+
+/** Shows a message for a few seconds whenever `message` changes. */
+export function useToast(): [ReactNode, (msg: string, tone?: 'error' | 'info') => void] {
+  const [toast, setToast] = useState<{ msg: string; tone: 'error' | 'info'; id: number } | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const show = (msg: string, tone: 'error' | 'info' = 'error') => {
+    setToast({ msg, tone, id: Date.now() });
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setToast(null), 3200);
+  };
+  const node = toast && (
+    <div className="pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center px-4" role={toast.tone === 'error' ? 'alert' : 'status'}>
+      <div
+        key={toast.id}
+        className={`anim-pop rounded-2xl border-[3px] border-ink px-5 py-3 font-semibold text-ink shadow-lg ${toast.tone === 'error' ? 'bg-bubble' : 'bg-mint'}`}
+      >
+        {toast.msg}
+      </div>
+    </div>
+  );
+  return [node, show];
+}
+
+export function ConnectionBanner({ connected }: { connected: boolean }) {
+  if (connected) return null;
+  return (
+    <div className="fixed inset-x-0 top-0 z-50 bg-bubble py-1.5 text-center text-sm font-semibold text-ink" role="alert">
+      Reconnecting…
+    </div>
+  );
+}
+
+export function Confetti() {
+  if (prefersReducedMotion()) return null;
+  const pieces = Array.from({ length: 60 }, (_, i) => i);
+  const colors = ['#ff5d8f', '#ffd23f', '#3ddc97', '#4cc9f0', '#a66cff', '#ff9f1c'];
+  return (
+    <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
+      {pieces.map((i) => (
+        <div
+          key={i}
+          className="absolute top-0 h-4 w-2.5 rounded-sm"
+          style={{
+            left: `${(i * 37) % 100}%`,
+            background: colors[i % colors.length],
+            animation: `confetti ${3 + (i % 5) * 0.7}s linear ${(i % 10) * 0.35}s infinite`,
+          }}
+        />
+      ))}
+    </div>
+  );
+}
