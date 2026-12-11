@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { MODE_INFO, type Mode, type RoomState } from '../../shared/types';
 import { Head } from '../components/Head';
 import { TimerRing } from '../components/ui';
+import { ProgressRing, RingArea, stillThinking } from './answering/ProgressRing';
 import { useCountdown } from '../lib/useGame';
 import { sfx } from '../lib/sound';
 import type { HostAct } from './HostApp';
@@ -10,6 +11,7 @@ export default function HostAnswering({ room, offset, act }: { room: RoomState; 
   const round = room.round!;
   const seconds = useCountdown(round.deadline, offset);
   const byId = new Map(room.players.map((p) => [p.id, p]));
+  const caption = stillThinking(room.players);
 
   // Tick in the last five seconds; ping when someone locks in.
   useEffect(() => { if (seconds > 0 && seconds <= 5) sfx.tick(); }, [seconds]);
@@ -20,7 +22,7 @@ export default function HostAnswering({ room, offset, act }: { room: RoomState; 
   }, [round.lockedCount]);
 
   return (
-    <div className="flex h-full flex-col items-center justify-between gap-4 px-6 pb-6 pt-3">
+    <div className="flex h-full flex-col items-center justify-between gap-3 px-6 pb-5 pt-3">
       <div className="flex w-full flex-col items-center gap-2">
         <PromptBanner room={room} seconds={seconds} />
         <RoundDots current={round.number} total={room.settings.rounds} />
@@ -44,10 +46,17 @@ export default function HostAnswering({ room, offset, act }: { room: RoomState; 
         )}
       </div>
 
-      <div className="flex w-full flex-col items-center gap-4">
-        <div className="font-display text-3xl font-bold">
-          <span className="text-sun">{round.lockedCount}</span>/{round.activeCount} locked in
+      <div className="flex min-h-0 w-full flex-1 flex-col items-center justify-center gap-2">
+        <RingArea>
+          {(box) => <ProgressRing players={room.players} locked={round.lockedCount} total={round.activeCount} box={box} />}
+        </RingArea>
+        <div key={caption} className="anim-pop text-center font-display text-3xl font-bold text-cream drop-shadow-[0_3px_0_rgba(0,0,0,.35)]"
+          role="status">
+          {caption}
         </div>
+      </div>
+
+      <div className="flex w-full flex-col items-center gap-4">
         <div className="flex flex-wrap justify-center gap-5 pt-6">
           {room.players.map((p, i) => (
             <div key={p.id} className="relative flex w-24 flex-col items-center gap-1">
@@ -88,7 +97,7 @@ function PromptBanner({ room, seconds }: { room: RoomState; seconds: number }) {
           {round.mode !== 'classic' && <span className="opacity-70"> · {MODE_INFO[round.mode].label}</span>}
         </span>
       </div>
-      <h1 className="min-w-0 flex-1 text-center font-display text-3xl font-bold leading-tight md:text-5xl">
+      <h1 className="min-w-0 flex-1 text-center font-display font-bold leading-tight" style={{ fontSize: 'clamp(1.5rem, 3.1vw, 3.25rem)' }}>
         {round.prompt.text}
         {round.prompt.custom && <span className="mt-1 block text-base font-medium opacity-70">✏️ by {round.prompt.author}</span>}
       </h1>

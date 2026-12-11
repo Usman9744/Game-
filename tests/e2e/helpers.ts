@@ -27,7 +27,7 @@ export async function joinPlayer(browser: Browser, code: string, name: string, c
 export async function startGame(tv: Page, mode = 'Classic') {
   await tv.getByRole('button', { name: new RegExp(`^\\S*\\s*${mode}`) }).click();
   await tv.getByRole('button', { name: /Start game/ }).click();
-  await expect(tv.getByText(/^\d+\/\d+ locked in$/)).toBeVisible();
+  await expect(tv.getByRole('progressbar', { name: /players locked in/ })).toBeVisible();
 }
 
 /** Type answers on a phone and lock them in. */
