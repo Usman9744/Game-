@@ -57,6 +57,33 @@ export interface Settings {
   combos: boolean;
   /** The last round's answers are worth double. */
   doubleFinal: boolean;
+  /** Everyone starts with one of each power-up. */
+  powerUps: boolean;
+}
+
+export type PowerId = 'allIn' | 'jinx' | 'banker';
+export const POWER_IDS: PowerId[] = ['allIn', 'jinx', 'banker'];
+export const POWER = { jinxBonus: 2, bankerWin: 2, bankerLoss: 1 };
+export const POWER_INFO: Record<PowerId, { label: string; emoji: string; blurb: string }> = {
+  allIn: { label: 'All in', emoji: '🎯', blurb: 'Double your answer points this round.' },
+  jinx: { label: 'Jinx', emoji: '🧿', blurb: `Pick a friend. If they match nobody this round, you get +${POWER.jinxBonus}.` },
+  banker: { label: 'Banker', emoji: '🔒', blurb: `Bank one answer: +${POWER.bankerWin} if someone matches it, −${POWER.bankerLoss} if nobody does.` },
+};
+/** What a player has lined up for this round (secret until answers close). */
+export interface PowerPicks {
+  allIn: boolean;
+  /** Player id to jinx. */
+  jinx: string | null;
+  /** Index of the answer to bank. */
+  banker: number | null;
+}
+/** A power-up played this round. `points` is null until the round is scored. */
+export interface PowerPlay {
+  playerId: string;
+  power: PowerId;
+  targetId?: string;
+  answer?: string;
+  points: number | null;
 }
 
 /** An end-of-game title. A pair award (duo, streak) names two players; others name one or more tied players. */
@@ -196,6 +223,8 @@ export interface RoundPublic {
   bonusByPlayer: Record<string, number> | null;
   /** Streak and hive-mind bonuses (already included in pointsByPlayer), once scored. */
   combos: ComboResult | null;
+  /** Power-ups played this round, revealed once answers close (points included in pointsByPlayer once scored). */
+  powers: PowerPlay[];
 }
 
 export interface RoomState {
@@ -218,6 +247,10 @@ export interface YouState {
   partnerIds: string[];
   objectionsLeft: number;
   hasVoted: boolean;
+  /** Power-ups not used yet this game (empty when power-ups are off). */
+  powersLeft: PowerId[];
+  /** Power-ups lined up for this round. */
+  picks: PowerPicks;
 }
 
 export interface Ack<T = unknown> {

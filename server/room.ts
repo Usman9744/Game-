@@ -4,9 +4,11 @@ import { buildGroups, cleanAnswer, makePartners, Merges, normalizeAnswer, scoreR
 import { suggestMerges } from '../shared/suggest';
 import { scoreCombos } from '../shared/combos';
 import { computeAwards, newStats, recordRound, type GameStats } from '../shared/awards';
+import { scorePowers } from '../shared/powers';
 import {
   COLORS, FACES, MAX_ANSWER_LENGTH, MAX_NAME_LENGTH, MAX_PLAYERS, MIN_PLAYERS, MODE_INFO, PACK_IDS, PACK_INFO,
-  MAX_MERGE_PILES, OBJECTIONS_PER_ROUND, TYPING_WINDOW_MS, VOTE_SECONDS, roundSeconds,
+  MAX_MERGE_PILES, OBJECTIONS_PER_ROUND, POWER_IDS, TYPING_WINDOW_MS, VOTE_SECONDS, roundSeconds,
+  type PowerId, type PowerPicks, type PowerPlay,
   type AnswerGroup, type ComboResult, type Face, type MergeSuggestion, type VoteKind, type Mode, type Phase, type Prompt, type PromptKind, type PromptStyle, type PackId,
   type PlayerStatus, type PublicPlayer, type RoomState, type Settings, type VoteResult, type YouState,
 } from '../shared/types';
@@ -28,7 +30,12 @@ interface Player {
   /** When this player last changed their draft answers (for the "typing…" indicator). */
   lastTypedAt: number;
   hasVoted: boolean;
+  /** Power-ups already used this game. */
+  powersUsed: Set<PowerId>;
+  picks: PowerPicks;
 }
+
+const noPicks = (): PowerPicks => ({ allIn: false, jinx: null, banker: null });
 
 interface Vote {
   id: string;
@@ -60,6 +67,8 @@ interface Round {
   points: Record<string, number> | null;
   bonus: Record<string, number> | null;
   combos: ComboResult | null;
+  /** Power-ups played this round (filled when answers close). */
+  powers: PowerPlay[];
 }
 
 const BOT_NAMES = ['Robo Rita', 'Beep Bob', 'Chip', 'Gizmo', 'Sprocket', 'Widget', 'Pixel', 'Bolt'];
@@ -74,7 +83,7 @@ export class Room {
   lastActivity = Date.now();
 
   phase: Phase = 'lobby';
-  settings: Settings = { rounds: 6, answerSeconds: 60, mode: 'random', questions: 'mix', packs: [...PACK_IDS], combos: true, doubleFinal: true };
+  settings: Settings = { rounds: 6, answerSeconds: 60, mode: 'random', questions: 'mix', packs: [...PACK_IDS], combos: true, doubleFinal: true, powerUps: true };
   private players = new Map<string, Player>(); // insertion order = join order
   private round: Round | null = null;
   private customQueue: Prompt[] = [];
@@ -170,6 +179,8 @@ export class Room {
       objectionsUsed: 0,
       hasVoted: false,
       lastTypedAt: 0,
+      powersUsed: new Set(),
+      picks: noPicks(),
     };
     this.players.set(player.id, player);
     this.changed();
@@ -185,7 +196,7 @@ export class Room {
       id: randomUUID().slice(0, 8), token: '', name,
       color: COLORS.find((c) => !usedColors.has(c)) ?? pick(COLORS),
       face: pick(FACES), score: 0, isBot: true, socketIds: new Set(),
-      answers: [], locked: true, objectionsUsed: 0, hasVoted: false, lastTypedAt: 0,
+      answers: [], locked: true, objectionsUsed: 0, hasVoted: false, lastTypedAt: 0, powersUsed: new Set(), picks: noPicks(),
     };
     this.players.set(bot.id, bot);
     this.changed();
@@ -223,6 +234,7 @@ export class Room {
     if (patch.questions === 'mix' || patch.questions === 'quick' || patch.questions === 'think') s.questions = patch.questions;
     if (typeof patch.combos === 'boolean') s.combos = patch.combos;
     if (typeof patch.doubleFinal === 'boolean') s.doubleFinal = patch.doubleFinal;
+    if (typeof patch.powerUps === 'boolean') s.powerUps = patch.powerUps;
     if (Array.isArray(patch.packs)) {
       const packs = PACK_IDS.filter((id) => patch.packs!.includes(id));
       if (packs.length) s.packs = packs; // at least one pack stays on
@@ -251,7 +263,10 @@ export class Room {
   start() {
     if (this.phase !== 'lobby' && this.phase !== 'final') throw new GameError('The game is already running.');
     if (this.players.size < MIN_PLAYERS) throw new GameError(`You need at least ${MIN_PLAYERS} players (add practice bots to test).`);
-    for (const p of this.players.values()) p.score = 0;
+    for (const p of this.players.values()) {
+      p.score = 0;
+      p.powersUsed = new Set();
+    }
     this.round = null;
     this.pairStreaks = {};
     this.stats = newStats();
@@ -314,6 +329,7 @@ export class Room {
       p.lastTypedAt = 0;
       p.objectionsUsed = 0;
       p.hasVoted = false;
+      p.picks = noPicks();
     }
     const seconds = roundSeconds(this.settings.answerSeconds, prompt.style, MODE_INFO[mode].answers);
     this.round = {
@@ -321,7 +337,7 @@ export class Room {
       double: this.settings.doubleFinal && this.settings.rounds > 1 && number === this.settings.rounds,
       deadline: Date.now() + seconds * 1000,
       partners: mode === 'partner' ? makePartners([...this.players.keys()]) : [],
-      subs: [], merges: [], rejected: [], suggestions: [], groups: null, vote: null, lastVote: null, points: null, bonus: null, combos: null,
+      subs: [], merges: [], rejected: [], suggestions: [], groups: null, vote: null, lastVote: null, points: null, bonus: null, combos: null, powers: [],
     };
     this.phase = 'answering';
     this.clearTimers();
@@ -347,6 +363,52 @@ export class Room {
       this.typingTimers.delete(p.id);
       if (this.phase === 'answering') this.changed();
     }, TYPING_WINDOW_MS + 50));
+  }
+
+  /** Line up power-ups for this round. They stay secret, and are only used up, when answers close. */
+  setPowers(playerId: string | null, input: unknown) {
+    const p = this.getPlayer(playerId);
+    if (!this.settings.powerUps) throw new GameError('Power-ups are off in this game.');
+    if (this.phase !== 'answering' || !this.round) throw new GameError('Power-ups can only be picked while answering.');
+    const want = (input ?? {}) as Partial<PowerPicks>;
+    const picks = noPicks();
+    if (want.allIn) {
+      if (p.powersUsed.has('allIn')) throw new GameError('You already used All in.');
+      picks.allIn = true;
+    }
+    if (want.jinx != null) {
+      if (p.powersUsed.has('jinx')) throw new GameError('You already used Jinx.');
+      const target = String(want.jinx);
+      if (target === p.id || !this.players.has(target)) throw new GameError('Pick a friend to jinx.');
+      picks.jinx = target;
+    }
+    if (want.banker != null) {
+      if (p.powersUsed.has('banker')) throw new GameError('You already used Banker.');
+      const i = Number(want.banker);
+      if (!Number.isInteger(i) || i < 0 || i >= MODE_INFO[this.round.mode].answers) throw new GameError('Pick an answer to bank.');
+      picks.banker = i;
+    }
+    p.picks = picks;
+    this.changed();
+  }
+
+  /** Turn everyone's picks into plays when answers close. Players who wrote nothing keep their power-ups. */
+  private playPowers(round: Round) {
+    round.powers = [];
+    if (!this.settings.powerUps) return;
+    const answered = new Set(round.subs.map((s) => s.playerId));
+    for (const p of this.players.values()) {
+      const { allIn, jinx, banker } = p.picks;
+      p.picks = noPicks();
+      if (!answered.has(p.id)) continue;
+      const play = (power: PowerId, extra: Partial<PowerPlay> = {}) => {
+        p.powersUsed.add(power);
+        round.powers.push({ playerId: p.id, power, points: null, ...extra });
+      };
+      if (allIn) play('allIn');
+      if (jinx && answered.has(jinx)) play('jinx', { targetId: jinx });
+      if (banker !== null && p.answers[banker]) play('banker', { answer: p.answers[banker] });
+    }
   }
 
   private statusOf(p: Player): PlayerStatus {
@@ -395,6 +457,7 @@ export class Room {
     round.subs = [...this.players.values()]
       .filter((p) => p.answers.some(Boolean))
       .map((p) => ({ playerId: p.id, answers: p.answers.filter(Boolean) }));
+    this.playPowers(round);
     this.regroup(round);
     round.deadline = null;
     this.phase = 'review';
@@ -516,6 +579,8 @@ export class Room {
     } else {
       this.pairStreaks = {};
     }
+    round.powers = scorePowers(round.groups, round.powers);
+    for (const play of round.powers) if (play.playerId in points) points[play.playerId] += play.points ?? 0;
     for (const [id, pts] of Object.entries(points)) {
       const p = this.players.get(id);
       if (p) p.score += pts;
@@ -610,6 +675,7 @@ export class Room {
         pointsByPlayer: round.points,
         bonusByPlayer: round.bonus,
         combos: round.combos,
+        powers: round.powers,
       },
     };
   }
@@ -625,6 +691,8 @@ export class Room {
       partnerIds: team.filter((x) => x !== p.id),
       objectionsLeft: OBJECTIONS_PER_ROUND - p.objectionsUsed,
       hasVoted: !!this.round?.vote?.votes.has(p.id),
+      powersLeft: this.settings.powerUps ? POWER_IDS.filter((id) => !p.powersUsed.has(id)) : [],
+      picks: p.picks,
     };
   }
 

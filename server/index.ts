@@ -232,6 +232,7 @@ io.on('connection', (socket) => {
   // Players
   inRoom('answers:update', (room, _s, { answers }) => room.setAnswers(data.playerId ?? null, answers));
   inRoom('answers:lock', (room, _s, { locked, answers }) => room.setLocked(data.playerId ?? null, !!locked, answers));
+  inRoom('powers:set', (room, _s, picks) => room.setPowers(data.playerId ?? null, picks));
   inRoom('objection:raise', (room, _s, { groupIds }) => room.raiseObjection(data.playerId ?? null, groupIds));
   inRoom('objection:split', (room, _s, { groupId }) => room.raiseSplit(data.playerId ?? null, String(groupId)));
   inRoom('vote:cast', (room, _s, { yes }) => room.castVote(data.playerId ?? null, !!yes));
