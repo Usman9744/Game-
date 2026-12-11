@@ -53,6 +53,17 @@ export interface Settings {
   questions: QuestionMix;
   /** Question packs to deal from (at least one). */
   packs: PackId[];
+  /** Streak and hive-mind bonuses on or off. */
+  combos: boolean;
+}
+
+/** Two players who have shared an answer for `rounds` rounds in a row. */
+export interface StreakInfo { players: [string, string]; rounds: number; bonus: number }
+export interface ComboResult {
+  streaks: StreakInfo[];
+  /** The one player who matched the most answers this round (none on a tie). */
+  hiveMind: { playerId: string; matches: number; bonus: number } | null;
+  bonusByPlayer: Record<string, number>;
 }
 
 export const FACES = ['smile', 'grin', 'cool', 'wink', 'wow', 'sleepy', 'cat', 'nerd'] as const;
@@ -170,6 +181,8 @@ export interface RoundPublic {
   /** Points earned this round, once the round is scored. */
   pointsByPlayer: Record<string, number> | null;
   bonusByPlayer: Record<string, number> | null;
+  /** Streak and hive-mind bonuses (already included in pointsByPlayer), once scored. */
+  combos: ComboResult | null;
 }
 
 export interface RoomState {

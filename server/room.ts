@@ -2,10 +2,11 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { BUILT_IN_PROMPTS } from '../shared/prompts';
 import { buildGroups, cleanAnswer, makePartners, Merges, normalizeAnswer, scoreRound, type Submission } from '../shared/scoring';
 import { suggestMerges } from '../shared/suggest';
+import { scoreCombos } from '../shared/combos';
 import {
   COLORS, FACES, MAX_ANSWER_LENGTH, MAX_NAME_LENGTH, MAX_PLAYERS, MIN_PLAYERS, MODE_INFO, PACK_IDS, PACK_INFO,
   MAX_MERGE_PILES, OBJECTIONS_PER_ROUND, TYPING_WINDOW_MS, VOTE_SECONDS, roundSeconds,
-  type AnswerGroup, type Face, type MergeSuggestion, type VoteKind, type Mode, type Phase, type Prompt, type PromptKind, type PromptStyle, type PackId,
+  type AnswerGroup, type ComboResult, type Face, type MergeSuggestion, type VoteKind, type Mode, type Phase, type Prompt, type PromptKind, type PromptStyle, type PackId,
   type PlayerStatus, type PublicPlayer, type RoomState, type Settings, type VoteResult, type YouState,
 } from '../shared/types';
 
@@ -56,6 +57,7 @@ interface Round {
   lastVote: VoteResult | null;
   points: Record<string, number> | null;
   bonus: Record<string, number> | null;
+  combos: ComboResult | null;
 }
 
 const BOT_NAMES = ['Robo Rita', 'Beep Bob', 'Chip', 'Gizmo', 'Sprocket', 'Widget', 'Pixel', 'Bolt'];
@@ -70,11 +72,13 @@ export class Room {
   lastActivity = Date.now();
 
   phase: Phase = 'lobby';
-  settings: Settings = { rounds: 6, answerSeconds: 60, mode: 'random', questions: 'mix', packs: [...PACK_IDS] };
+  settings: Settings = { rounds: 6, answerSeconds: 60, mode: 'random', questions: 'mix', packs: [...PACK_IDS], combos: true };
   private players = new Map<string, Player>(); // insertion order = join order
   private round: Round | null = null;
   private customQueue: Prompt[] = [];
   private usedPromptIds = new Set<string>();
+  /** Pair key -> rounds in a row that pair has shared an answer. */
+  private pairStreaks: Record<string, number> = {};
   private answerTimer: NodeJS.Timeout | null = null;
   private voteTimer: NodeJS.Timeout | null = null;
   private typingTimers = new Map<string, NodeJS.Timeout>();
@@ -213,6 +217,7 @@ export class Room {
     if (patch.answerSeconds !== undefined) s.answerSeconds = Math.max(15, Math.min(180, Math.round(Number(patch.answerSeconds)) || 60));
     if (patch.mode !== undefined && (patch.mode === 'random' || patch.mode in MODE_INFO)) s.mode = patch.mode;
     if (patch.questions === 'mix' || patch.questions === 'quick' || patch.questions === 'think') s.questions = patch.questions;
+    if (typeof patch.combos === 'boolean') s.combos = patch.combos;
     if (Array.isArray(patch.packs)) {
       const packs = PACK_IDS.filter((id) => patch.packs!.includes(id));
       if (packs.length) s.packs = packs; // at least one pack stays on
@@ -243,6 +248,7 @@ export class Room {
     if (this.players.size < MIN_PLAYERS) throw new GameError(`You need at least ${MIN_PLAYERS} players (add practice bots to test).`);
     for (const p of this.players.values()) p.score = 0;
     this.round = null;
+    this.pairStreaks = {};
     this.startRound(1);
   }
 
@@ -308,7 +314,7 @@ export class Room {
       number, mode, prompt, seconds,
       deadline: Date.now() + seconds * 1000,
       partners: mode === 'partner' ? makePartners([...this.players.keys()]) : [],
-      subs: [], merges: [], rejected: [], suggestions: [], groups: null, vote: null, lastVote: null, points: null, bonus: null,
+      subs: [], merges: [], rejected: [], suggestions: [], groups: null, vote: null, lastVote: null, points: null, bonus: null, combos: null,
     };
     this.phase = 'answering';
     this.clearTimers();
@@ -492,7 +498,16 @@ export class Room {
     const round = this.round;
     if (this.phase !== 'review' || !round?.groups) throw new GameError('Nothing to score yet.');
     if (round.vote) this.closeVote();
-    const { points, bonus } = scoreRound(round.groups, [...this.players.keys()], round.mode, round.partners);
+    const ids = [...this.players.keys()];
+    const { points, bonus } = scoreRound(round.groups, ids, round.mode, round.partners);
+    if (this.settings.combos) {
+      const { streaks, result } = scoreCombos(round.groups, ids, this.pairStreaks);
+      this.pairStreaks = streaks;
+      for (const id of ids) points[id] += result.bonusByPlayer[id];
+      round.combos = result;
+    } else {
+      this.pairStreaks = {};
+    }
     for (const [id, pts] of Object.entries(points)) {
       const p = this.players.get(id);
       if (p) p.score += pts;
@@ -524,6 +539,7 @@ export class Room {
     this.clearTimers();
     this.phase = 'lobby';
     this.round = null;
+    this.pairStreaks = {};
     for (const p of this.players.values()) p.score = 0;
     this.changed();
   }
@@ -583,6 +599,7 @@ export class Room {
         suggestions: round.vote ? [] : round.suggestions,
         pointsByPlayer: round.points,
         bonusByPlayer: round.bonus,
+        combos: round.combos,
       },
     };
   }

@@ -13,6 +13,9 @@ export default function PlayerResults({ room, you, act }: { room: RoomState; you
   const rank = me ? ranked.findIndex((p) => p.score === me.score) + 1 : 0;
   const mine = (round.groups ?? []).filter((g) => g.members.some((m) => m.playerId === you.id));
   const isLast = round.number >= room.settings.rounds;
+  const byId = new Map(room.players.map((p) => [p.id, p]));
+  const myStreaks = (round.combos?.streaks ?? []).filter((s) => s.players.includes(you.id));
+  const hive = round.combos?.hiveMind?.playerId === you.id ? round.combos.hiveMind : null;
 
   useEffect(() => { if (pts > 0) haptic(60); }, [pts]);
 
@@ -21,7 +24,7 @@ export default function PlayerResults({ room, you, act }: { room: RoomState; you
       <div className="text-center">
         <div className={`anim-slam font-display text-7xl font-bold ${pts > 0 ? 'text-sun' : 'opacity-60'}`}>+{pts}</div>
         <div className="mt-1 text-lg opacity-80">
-          {pts === 0 ? 'Nobody was on your wavelength 🙈' : pts >= 8 ? 'Hive mind! 🐝' : 'Nice thinking alike!'}
+          {pts === 0 ? 'Nobody was on your wavelength 🙈' : pts >= 8 ? 'Great minds! 🧠' : 'Nice thinking alike!'}
         </div>
       </div>
 
@@ -45,6 +48,27 @@ export default function PlayerResults({ room, you, act }: { room: RoomState; you
           <div className="flex items-center justify-between rounded-2xl bg-grape/30 px-4 py-2.5">
             <div className="font-semibold">🤝 Partner bonus</div>
             <div className="font-display text-2xl font-bold">+{bonus}</div>
+          </div>
+        )}
+        {myStreaks.map((s) => {
+          const other = byId.get(s.players[0] === you.id ? s.players[1] : s.players[0]);
+          return (
+            <div key={s.players.join()} className="anim-pop flex items-center justify-between rounded-2xl bg-bubble/25 px-4 py-2.5">
+              <div className="min-w-0">
+                <div className="truncate font-semibold">🔥 Streak with {other?.name ?? 'someone'}</div>
+                <div className="text-xs opacity-70">{s.rounds} rounds in a row</div>
+              </div>
+              <div className="font-display text-2xl font-bold">+{s.bonus}</div>
+            </div>
+          );
+        })}
+        {hive && (
+          <div className="anim-pop flex items-center justify-between rounded-2xl bg-sun/20 px-4 py-2.5">
+            <div>
+              <div className="font-semibold">🐝 Hive mind</div>
+              <div className="text-xs opacity-70">most matches this round</div>
+            </div>
+            <div className="font-display text-2xl font-bold">+{hive.bonus}</div>
           </div>
         )}
       </div>

@@ -177,8 +177,13 @@ and set `PUBLIC_URL` to the deployed URL. Rooms live in memory, so run a single 
 | Nobody else wrote your answer | 0 |
 | Single Shot round | pile points **× 2** |
 | Find Your Partner: you and your partner share an answer | **+3** each, per shared answer |
+| 🔥 **Streak:** you and the same player share an answer 2, 3, 4+ rounds in a row | **+1**, **+2**, then **+3** each (capped) |
+| 🐝 **Hive mind:** you matched the most answers this round (no award on a tie) | **+1** |
 
-A player counts once per pile, so writing "pizza" twice doesn't double-dip.
+A player counts once per pile, so writing "pizza" twice doesn't double-dip. A round where a pair
+shares nothing breaks their streak. Streaks and hive mind show on the TV and phones after scoring,
+and **🔥 Combo bonuses** in the lobby turns them off. The caps keep two friends on a streak from
+running away from the third.
 
 **Matching rules:** answers match automatically when they're the same **ignoring capitals, spaces,
 accents and punctuation**: `Pizza!` = `pizza`, `Café` = `cafe`, `Spider-Man` = `spiderman`,

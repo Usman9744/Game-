@@ -141,6 +141,14 @@ export default function HostLobby({ room, act, joinUrl, joinBase, showToast }: P
                   </button>
                 );
               })}
+              <button title="Streaks: share an answer with the same player round after round for +1, +2, +3. Hive mind: most matches in a round, +1."
+                onClick={() => act('settings:update', { combos: !settings.combos })}
+                aria-pressed={settings.combos}
+                className={`ml-auto flex items-center gap-2 rounded-2xl border-[3px] px-3 py-1.5 transition ${settings.combos ? 'border-bubble bg-bubble/15' : 'border-white/10 bg-white/5 opacity-70 hover:bg-white/10'}`}>
+                <span className="text-xl" aria-hidden="true">🔥</span>
+                <span className="font-semibold">Combo bonuses</span>
+                <span aria-hidden="true" className={`grid h-5 w-5 place-items-center rounded-full text-xs font-bold ${settings.combos ? 'bg-bubble text-ink' : 'bg-white/15'}`}>{settings.combos ? '✓' : ''}</span>
+              </button>
             </div>
           </div>
           <div className="flex gap-4 xl:flex-col">

@@ -162,6 +162,38 @@ export default function HostReveal({ room, offset, act }: { room: RoomState; off
         {/* Standings (after scoring) */}
         {scored && (
           <aside className="panel anim-pop flex min-h-0 flex-col gap-2 overflow-y-auto p-4 compact:overflow-visible">
+            {round.combos && (round.combos.streaks.length > 0 || round.combos.hiveMind) && (
+              <section aria-label="Combos" className="mb-2 flex flex-col gap-1.5">
+                <div className="text-xl font-bold">Combos</div>
+                {round.combos.streaks.map((s) => {
+                  const [a, b] = s.players.map((id) => byId.get(id));
+                  return a && b ? (
+                    <div key={s.players.join()} className="anim-pop flex items-center gap-2 rounded-2xl bg-bubble/25 px-2 py-1.5">
+                      <span aria-hidden="true" className="text-xl">🔥</span>
+                      <div className="min-w-0 flex-1 leading-tight">
+                        <div className="break-words font-semibold">{a.name} & {b.name}</div>
+                        <div className="text-xs opacity-75">{s.rounds} rounds in a row</div>
+                      </div>
+                      <div className="text-sm font-bold text-sun">+{s.bonus} each</div>
+                    </div>
+                  ) : null;
+                })}
+                {round.combos.hiveMind && (() => {
+                  const p = byId.get(round.combos.hiveMind.playerId);
+                  return p ? (
+                    <div className="anim-pop flex items-center gap-2 rounded-2xl bg-sun/20 px-2 py-1.5">
+                      <span aria-hidden="true" className="text-xl">🐝</span>
+                      <Head color={p.color} face={p.face} size={24} />
+                      <div className="min-w-0 flex-1 leading-tight">
+                        <div className="break-words font-semibold">{p.name}: hive mind</div>
+                        <div className="text-xs opacity-75">most matches this round</div>
+                      </div>
+                      <div className="text-sm font-bold text-sun">+{round.combos.hiveMind.bonus}</div>
+                    </div>
+                  ) : null;
+                })()}
+              </section>
+            )}
             <div className="text-xl font-bold">Standings</div>
             {standings.map((p, i) => (
               <div key={p.id} className="flex items-center gap-2 rounded-2xl bg-white/5 px-2 py-1.5">
@@ -179,7 +211,7 @@ export default function HostReveal({ room, offset, act }: { room: RoomState; off
       {/* Footer controls */}
       <div className="flex items-center justify-between gap-4 compact:flex-col compact:items-stretch compact:gap-3">
         {scored ? (
-          <div className="text-lg opacity-75 compact:text-base">Points: each answer scores 1 per player in its pile{round.mode === 'single' ? ' (×2 in Single Shot)' : ''}{round.mode === 'partner' ? ` · +${SCORING.partnerBonus} partner bonus` : ''}.</div>
+          <div className="text-lg opacity-75 compact:text-base">Points: each answer scores 1 per player in its pile{round.mode === 'single' ? ' (×2 in Single Shot)' : ''}{round.mode === 'partner' ? ` · +${SCORING.partnerBonus} partner bonus` : ''}{room.settings.combos ? ' · 🔥 streaks and 🐝 hive mind add bonuses' : ''}.</div>
         ) : (
           <div className="flex min-w-0 flex-col gap-1 text-lg compact:text-base">
             {round.suggestions.length > 0 && (
