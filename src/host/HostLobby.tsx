@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import { MAX_PLAYERS, MIN_PLAYERS, MODE_INFO, type Mode, type ModeSetting, type RoomState } from '../../shared/types';
 import { Head } from '../components/Head';
-import { Logo, MuteButton } from '../components/ui';
+import { FullscreenButton, Logo, MuteButton } from '../components/ui';
 import { prettyUrl } from '../lib/joinUrl';
 import { copyText } from '../lib/clipboard';
 import type { HostAct } from './HostApp';
@@ -47,7 +47,10 @@ export default function HostLobby({ room, act, joinUrl, joinBase, showToast }: P
       <section className="flex flex-col gap-5">
         <div className="flex items-center justify-between">
           <Logo />
-          <MuteButton />
+          <div className="flex items-center gap-2">
+            <FullscreenButton />
+            <MuteButton />
+          </div>
         </div>
         <div className="card flex flex-col items-center gap-3 p-6 text-center">
           <div className="text-lg font-semibold opacity-70">Grab your phone and go to</div>

@@ -3,7 +3,7 @@ import { emit, savedToken, setSession } from '../lib/socket';
 import { useGame } from '../lib/useGame';
 import { prettyUrl, useJoinBase } from '../lib/joinUrl';
 import { sfx } from '../lib/sound';
-import { Announcer, ConnectionBanner, Logo, MuteButton, useToast } from '../components/ui';
+import { Announcer, ConnectionBanner, FullscreenButton, Logo, MuteButton, toggleFullscreen, useToast } from '../components/ui';
 import { useKeepAwake } from '../lib/wakeLock';
 import HostLobby from './HostLobby';
 import HostAnswering from './HostAnswering';
@@ -66,10 +66,16 @@ export default function HostApp({ code }: { code?: string }) {
     lastCount.current = playerCount;
   }, [playerCount]);
 
-  // Keyboard: Enter / Space / → advances the game (handy with a TV remote or wireless keyboard).
+  // Keyboard: Enter / Space / → advances the game (handy with a TV remote or wireless keyboard); F toggles fullscreen.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (!room || (e.target as HTMLElement)?.tagName === 'INPUT') return;
+      const tag = (e.target as HTMLElement)?.tagName;
+      if (!room || tag === 'INPUT' || tag === 'TEXTAREA') return;
+      if ((e.key === 'f' || e.key === 'F') && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        toggleFullscreen();
+        e.preventDefault();
+        return;
+      }
       if (!['Enter', ' ', 'ArrowRight'].includes(e.key)) return;
       if (room.phase === 'review' && !room.round?.vote) act('game:next');
       else if (room.phase === 'results') act('game:next');
@@ -113,6 +119,7 @@ export default function HostApp({ code }: { code?: string }) {
             <span className="opacity-70">Join at</span>
             <span className="font-semibold">{prettyUrl(joinBase)}</span>
             <span className="rounded-xl bg-sun px-3 py-1 font-display text-2xl font-bold tracking-widest text-ink">{room.code}</span>
+            <FullscreenButton />
             <MuteButton />
           </div>
         </header>

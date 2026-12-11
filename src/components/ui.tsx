@@ -100,6 +100,42 @@ export function PlayerTag({ player, size = 56, children }: { player: PublicPlaye
   );
 }
 
+/** True when this browser can put the page in fullscreen (iPhone Safari cannot). */
+export const canFullscreen = () => typeof document !== 'undefined' && !!document.documentElement.requestFullscreen && document.fullscreenEnabled !== false;
+
+/** Enter or leave fullscreen. Must run inside a click or key press. */
+export function toggleFullscreen() {
+  if (!canFullscreen()) return;
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  else document.documentElement.requestFullscreen().catch(() => {});
+}
+
+/** Fullscreen toggle for the TV screen. Hidden where the browser has no fullscreen support. */
+export function FullscreenButton() {
+  const [on, setOn] = useState(() => typeof document !== 'undefined' && !!document.fullscreenElement);
+  useEffect(() => {
+    const sync = () => setOn(!!document.fullscreenElement);
+    document.addEventListener('fullscreenchange', sync);
+    return () => document.removeEventListener('fullscreenchange', sync);
+  }, []);
+  if (!canFullscreen()) return null;
+  return (
+    <button
+      className="rounded-full bg-white/10 px-3 py-2 text-lg hover:bg-white/20"
+      title={on ? 'Exit fullscreen (F)' : 'Fullscreen (F)'}
+      aria-label={on ? 'Exit fullscreen' : 'Enter fullscreen'}
+      aria-pressed={on}
+      onClick={toggleFullscreen}
+    >
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        {on
+          ? <path d="M9 3v6H3M15 3v6h6M9 21v-6H3M15 21v-6h6" />
+          : <path d="M3 9V3h6M21 9V3h-6M3 15v6h6M21 15v6h-6" />}
+      </svg>
+    </button>
+  );
+}
+
 export function MuteButton() {
   const [m, setM] = useState(isMuted());
   return (
