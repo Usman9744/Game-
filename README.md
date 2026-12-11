@@ -205,6 +205,21 @@ Ambiguous names (plain `Ronaldo`, plain `Afridi`) are left out on purpose.
 Other plurals, typos and synonyms are **not** merged automatically. The game suggests them and the
 group votes.
 
+### Power-ups
+
+With **🎯 Power-ups** on in the lobby (the default), everyone starts the game with one of each.
+Pick them secretly on your phone while answering; the TV reveals them with the answers.
+
+| Power-up | How | Payoff |
+|---|---|---|
+| 🎯 **All in** | Tap it | Your answer (pile) points count double this round. Stacks with the double final round |
+| 🧿 **Jinx** | Tap it, then pick a friend | **+2** if they match nobody this round |
+| 💰 **Banker** | Tap 💰 next to one answer | **+2** if someone matches it, **−1** if nobody does |
+
+You can use more than one in the same round. A power-up is only used up when answers close, so
+changing your mind (or the host skipping the question) costs nothing. If you write nothing, you keep
+your power-ups, and a jinx on someone who wrote nothing doesn't count.
+
 ### Modes
 
 | Mode | Answers | Notes |

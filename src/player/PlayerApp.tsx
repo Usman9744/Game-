@@ -265,6 +265,9 @@ function PlayerLobby({ room, you, act }: { room: RoomState; you: YouState; act: 
         <div className="font-semibold">
           {mode === 'random' ? '🎲 Mixed modes' : <ModeBadge mode={mode} />} · {room.settings.rounds} rounds · {room.settings.answerSeconds}s to answer{room.settings.questions !== 'mix' && ` · ${STYLE_INFO[room.settings.questions].emoji} ${STYLE_INFO[room.settings.questions].label} only`}
         </div>
+        {room.settings.powerUps && (
+          <div className="mt-1">🎯 🧿 💰 Power-ups on: you get one All in, one Jinx and one Banker this game.</div>
+        )}
         <div className="mt-1 opacity-70">
           {mode === 'random' ? 'Each question picks its own mode: Classic, Single Shot, Rapid Five or Find Your Partner.' : MODE_INFO[mode].blurb}
         </div>
