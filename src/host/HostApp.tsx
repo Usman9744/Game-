@@ -113,12 +113,15 @@ export default function HostApp({ code }: { code?: string }) {
         : room.phase === 'results' ? 'Round scored.' : 'Game over.'
       } />
       {room.phase !== 'lobby' && (
-        <header className="flex items-center justify-between gap-4 px-6 pt-4">
+        <header className="flex items-center justify-between gap-4 px-6 pt-4 compact:flex-wrap compact:gap-x-2 compact:gap-y-2 compact:px-3 compact:pt-3">
           <Logo size="sm" />
-          <div className="flex items-center gap-3 text-lg">
-            <span className="opacity-70">Join at</span>
-            <span className="font-semibold">{prettyUrl(joinBase)}</span>
-            <span className="rounded-xl bg-sun px-3 py-1 font-display text-2xl font-bold tracking-widest text-ink">{room.code}</span>
+          {/* On phones: logo and buttons on top, join link and code on a row of their own below. */}
+          <div className="ml-auto flex min-w-0 items-center gap-3 text-lg compact:order-3 compact:ml-0 compact:w-full compact:justify-center compact:gap-2 compact:text-base">
+            <span className="shrink-0 opacity-70">Join at</span>
+            <span className="min-w-0 truncate font-semibold">{prettyUrl(joinBase)}</span>
+            <span className="shrink-0 rounded-xl bg-sun px-3 py-1 font-display text-2xl font-bold tracking-widest text-ink compact:text-xl">{room.code}</span>
+          </div>
+          <div className="flex shrink-0 items-center gap-3 compact:order-2 compact:gap-2">
             <FullscreenButton />
             <MuteButton />
           </div>

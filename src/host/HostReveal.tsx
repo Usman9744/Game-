@@ -94,12 +94,15 @@ export default function HostReveal({ room, offset, act }: { room: RoomState; off
   const isLast = round.number >= room.settings.rounds;
 
   return (
-    <div className="flex h-full flex-col gap-3 px-6 pb-5 pt-3 compact:h-auto">
+    <div className="flex h-full flex-col gap-3 px-6 pb-5 pt-3 compact:h-auto compact:px-3">
       {/* Prompt recap */}
-      <div className="flex items-center justify-between gap-4">
-        <div className="text-xl opacity-80">Round {round.number}/{room.settings.rounds}</div>
-        <div className="min-w-0 flex-1 [&_div:nth-child(2)]:text-4xl"><PromptText prompt={round.prompt} answerCount={round.answerCount} /></div>
-        <ModeBadge mode={round.mode} className="text-lg" />
+      {/* On phones: round and mode share a row, the prompt gets the full width below. */}
+      <div className="flex items-center justify-between gap-4 compact:flex-wrap compact:gap-y-1">
+        <div className="text-xl opacity-80 compact:text-base">Round {round.number}/{room.settings.rounds}</div>
+        <div className="min-w-0 flex-1 [&_div:nth-child(2)]:text-4xl compact:order-3 compact:basis-full compact:[&_div:nth-child(2)]:text-3xl">
+          <PromptText prompt={round.prompt} answerCount={round.answerCount} />
+        </div>
+        <ModeBadge mode={round.mode} className="text-lg compact:text-base" />
       </div>
 
       {/* Heads row: answers fly out of these */}
@@ -174,11 +177,11 @@ export default function HostReveal({ room, offset, act }: { room: RoomState; off
       </div>
 
       {/* Footer controls */}
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex items-center justify-between gap-4 compact:flex-col compact:items-stretch compact:gap-3">
         {scored ? (
-          <div className="text-lg opacity-75">Points: each answer scores 1 per player in its pile{round.mode === 'single' ? ' (×2 in Single Shot)' : ''}{round.mode === 'partner' ? ` · +${SCORING.partnerBonus} partner bonus` : ''}.</div>
+          <div className="text-lg opacity-75 compact:text-base">Points: each answer scores 1 per player in its pile{round.mode === 'single' ? ' (×2 in Single Shot)' : ''}{round.mode === 'partner' ? ` · +${SCORING.partnerBonus} partner bonus` : ''}.</div>
         ) : (
-          <div className="flex min-w-0 flex-col gap-1 text-lg">
+          <div className="flex min-w-0 flex-col gap-1 text-lg compact:text-base">
             {round.suggestions.length > 0 && (
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-semibold text-sun">🔍 Possible matches:</span>
@@ -192,7 +195,7 @@ export default function HostReveal({ room, offset, act }: { room: RoomState; off
             </div>
           </div>
         )}
-        <button className="btn btn-pink shrink-0 px-8 text-2xl" onClick={() => act('game:next')} disabled={!!round.vote}>
+        <button className="btn btn-pink shrink-0 px-8 text-2xl compact:w-full" onClick={() => act('game:next')} disabled={!!round.vote}>
           {scored ? (isLast ? 'Final results 🏆' : 'Next round →') : 'Score it! →'}
         </button>
       </div>
