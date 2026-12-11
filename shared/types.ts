@@ -61,7 +61,7 @@ export interface Settings {
 
 /** An end-of-game title. A pair award (duo, streak) names two players; others name one or more tied players. */
 export interface Award {
-  id: 'duo' | 'streak' | 'predictable' | 'lone' | 'objector';
+  id: 'duo' | 'streak' | 'predictable' | 'lone';
   emoji: string;
   title: string;
   detail: string;

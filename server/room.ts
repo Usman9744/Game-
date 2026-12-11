@@ -434,7 +434,6 @@ export class Room {
     const p = this.getPlayer(playerId);
     const round = this.round!;
     p.objectionsUsed++;
-    this.stats.objections[p.id] = (this.stats.objections[p.id] ?? 0) + 1;
     round.vote = {
       id: randomUUID().slice(0, 8),
       kind, groupIds, labels,

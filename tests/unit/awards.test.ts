@@ -4,12 +4,11 @@ import { computeAwards, newStats, recordRound } from '../../shared/awards';
 import { buildGroups } from '../../shared/scoring';
 
 const ids = ['ana', 'bo', 'cy'];
-function game(rounds: Array<Record<string, string[]>>, objections: Record<string, number> = {}) {
+function game(rounds: Array<Record<string, string[]>>) {
   const stats = newStats();
   for (const answers of rounds) {
     recordRound(stats, buildGroups(Object.entries(answers).map(([playerId, a]) => ({ playerId, answers: a })), [], 'classic'), ids);
   }
-  stats.objections = objections;
   return Object.fromEntries(computeAwards(stats, ids).map((a) => [a.id, a]));
 }
 
@@ -36,11 +35,6 @@ describe('end-of-game awards', () => {
   it('only gives a streak award for 2+ rounds in a row', () => {
     const a = game([{ ana: ['tea'], bo: ['tea'], cy: ['x'] }, { ana: ['a'], bo: ['b'], cy: ['c'] }, { ana: ['tea'], bo: ['tea'], cy: ['y'] }]);
     expect(a.streak).toBeUndefined();
-  });
-
-  it('counts objections for the biggest objector', () => {
-    const a = game([{ ana: ['a'], bo: ['b'], cy: ['c'] }], { bo: 3, cy: 1 });
-    expect(a.objector).toMatchObject({ playerIds: ['bo'], detail: '3 votes called' });
   });
 });
 

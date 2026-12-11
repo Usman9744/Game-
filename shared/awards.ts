@@ -9,14 +9,12 @@ export interface GameStats {
   matched: Record<string, number>;
   /** Player -> answers nobody else wrote. */
   lone: Record<string, number>;
-  /** Player -> objection and split votes called. */
-  objections: Record<string, number>;
   /** Pair key -> rounds in a row matched, up to the latest round. */
   run: Record<string, number>;
   bestStreak: { players: [string, string]; rounds: number } | null;
 }
 
-export const newStats = (): GameStats => ({ pairShared: {}, matched: {}, lone: {}, objections: {}, run: {}, bestStreak: null });
+export const newStats = (): GameStats => ({ pairShared: {}, matched: {}, lone: {}, run: {}, bestStreak: null });
 
 const add = (map: Record<string, number>, key: string, n = 1) => { map[key] = (map[key] ?? 0) + n; };
 
@@ -78,7 +76,6 @@ export function computeAwards(stats: GameStats, playerIds: string[]): Award[] {
   const single: Array<[Award['id'], string, string, Record<string, number>, (n: number) => string]> = [
     ['predictable', '🔮', 'Most predictable', stats.matched, (n) => plural(n, 'matched answer')],
     ['lone', '🐺', 'Lone wolf', stats.lone, (n) => `${plural(n, 'answer')} nobody else wrote`],
-    ['objector', '🙋', 'Biggest objector', stats.objections, (n) => `${plural(n, 'vote')} called`],
   ];
   for (const [id, emoji, title, values, describe] of single) {
     const top = leaders(values, playerIds);

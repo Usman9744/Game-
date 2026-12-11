@@ -237,7 +237,6 @@ The final screen (and every phone) hands out titles for the whole game:
 | 🔥 **Longest streak** | The pair who matched the most rounds in a row (2 or more) |
 | 🔮 **Most predictable** | Most answers that matched someone |
 | 🐺 **Lone wolf** | Most answers nobody else wrote |
-| 🙋 **Biggest objector** | Most objection and split votes called |
 
 Ties share an award; if *everyone* ties, nobody gets it. Your own awards are highlighted on your phone.
 
