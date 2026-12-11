@@ -57,6 +57,15 @@ export interface Settings {
   combos: boolean;
 }
 
+/** An end-of-game title. A pair award (duo, streak) names two players; others name one or more tied players. */
+export interface Award {
+  id: 'duo' | 'streak' | 'predictable' | 'lone' | 'objector';
+  emoji: string;
+  title: string;
+  detail: string;
+  playerIds: string[];
+}
+
 /** Two players who have shared an answer for `rounds` rounds in a row. */
 export interface StreakInfo { players: [string, string]; rounds: number; bonus: number }
 export interface ComboResult {
@@ -194,6 +203,8 @@ export interface RoomState {
   customPromptCount: number;
   hostConnected: boolean;
   serverNow: number;
+  /** End-of-game titles, on the final screen only. */
+  awards: Award[] | null;
 }
 
 export interface YouState {

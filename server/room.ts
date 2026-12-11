@@ -3,6 +3,7 @@ import { BUILT_IN_PROMPTS } from '../shared/prompts';
 import { buildGroups, cleanAnswer, makePartners, Merges, normalizeAnswer, scoreRound, type Submission } from '../shared/scoring';
 import { suggestMerges } from '../shared/suggest';
 import { scoreCombos } from '../shared/combos';
+import { computeAwards, newStats, recordRound, type GameStats } from '../shared/awards';
 import {
   COLORS, FACES, MAX_ANSWER_LENGTH, MAX_NAME_LENGTH, MAX_PLAYERS, MIN_PLAYERS, MODE_INFO, PACK_IDS, PACK_INFO,
   MAX_MERGE_PILES, OBJECTIONS_PER_ROUND, TYPING_WINDOW_MS, VOTE_SECONDS, roundSeconds,
@@ -79,6 +80,8 @@ export class Room {
   private usedPromptIds = new Set<string>();
   /** Pair key -> rounds in a row that pair has shared an answer. */
   private pairStreaks: Record<string, number> = {};
+  /** Totals for the end-of-game awards. */
+  private stats: GameStats = newStats();
   private answerTimer: NodeJS.Timeout | null = null;
   private voteTimer: NodeJS.Timeout | null = null;
   private typingTimers = new Map<string, NodeJS.Timeout>();
@@ -249,6 +252,7 @@ export class Room {
     for (const p of this.players.values()) p.score = 0;
     this.round = null;
     this.pairStreaks = {};
+    this.stats = newStats();
     this.startRound(1);
   }
 
@@ -427,6 +431,7 @@ export class Room {
     const p = this.getPlayer(playerId);
     const round = this.round!;
     p.objectionsUsed++;
+    this.stats.objections[p.id] = (this.stats.objections[p.id] ?? 0) + 1;
     round.vote = {
       id: randomUUID().slice(0, 8),
       kind, groupIds, labels,
@@ -500,6 +505,7 @@ export class Room {
     if (round.vote) this.closeVote();
     const ids = [...this.players.keys()];
     const { points, bonus } = scoreRound(round.groups, ids, round.mode, round.partners);
+    recordRound(this.stats, round.groups, ids);
     if (this.settings.combos) {
       const { streaks, result } = scoreCombos(round.groups, ids, this.pairStreaks);
       this.pairStreaks = streaks;
@@ -572,6 +578,7 @@ export class Room {
       customPromptCount: this.customQueue.length,
       hostConnected: this.hostSocketIds.size > 0,
       serverNow: Date.now(),
+      awards: this.phase === 'final' ? computeAwards(this.stats, [...this.players.keys()]) : null,
       round: round && {
         number: round.number,
         mode: round.mode,

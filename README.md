@@ -220,6 +220,20 @@ Every built-in question is one of two kinds, shown as a chip on the TV and phone
 The lobby's **Questions** setting deals a 🎲 Mix (about half and half), or only one kind.
 Custom prompts are played as written, with the full timer.
 
+### End-of-game awards
+
+The final screen (and every phone) hands out titles for the whole game:
+
+| Award | Goes to |
+|---|---|
+| 👯 **Best duo** | The pair who shared the most answers (skipped if two pairs tie) |
+| 🔥 **Longest streak** | The pair who matched the most rounds in a row (2 or more) |
+| 🔮 **Most predictable** | Most answers that matched someone |
+| 🐺 **Lone wolf** | Most answers nobody else wrote |
+| 🙋 **Biggest objector** | Most objection and split votes called |
+
+Ties share an award; if *everyone* ties, nobody gets it. Your own awards are highlighted on your phone.
+
 ### Question packs
 
 Switch packs on and off in the lobby (at least one stays on). With every pack on, about half the

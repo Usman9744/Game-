@@ -3,6 +3,7 @@ import { COLOR_NAMES, COLORS, FACES, MAX_NAME_LENGTH, MIN_PLAYERS, MODE_INFO, ST
 import { emit, forgetSession, savedToken, setSession } from '../lib/socket';
 import { resetGame, useGame } from '../lib/useGame';
 import { Head } from '../components/Head';
+import { Awards } from '../components/Awards';
 import { Announcer, ConnectionBanner, Logo, ModeBadge, useToast } from '../components/ui';
 import { useKeepAwake } from '../lib/wakeLock';
 import { shareOrCopy } from '../lib/clipboard';
@@ -292,6 +293,12 @@ function PlayerFinal({ room, you, act }: { room: RoomState; you: YouState; act: 
       <Head color={me.color} face={me.face} size={130} crown={rank === 1} className="anim-bob" />
       <div className="font-display text-3xl font-bold">{me.score} points</div>
       <div className="text-xl opacity-80">{msg}</div>
+      {room.awards && room.awards.length > 0 && (
+        <div className="w-full">
+          <div className="mb-2 text-sm font-bold uppercase tracking-widest opacity-60">Awards</div>
+          <Awards awards={room.awards} players={room.players} size="sm" highlight={you.id} />
+        </div>
+      )}
       {me.isVip && (
         <div className="flex w-full flex-col gap-2">
           <button className="btn btn-pink text-xl" onClick={() => act('game:start')}>Play again ↻</button>

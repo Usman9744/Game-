@@ -1,12 +1,13 @@
 import type { RoomState } from '../../shared/types';
 import { Head } from '../components/Head';
 import { Confetti } from '../components/ui';
+import { Awards } from '../components/Awards';
 import type { HostAct } from './HostApp';
 
 const PODIUM = [
-  { place: 2, height: 'h-40', color: 'bg-sky', medal: '🥈' },
-  { place: 1, height: 'h-56', color: 'bg-sun', medal: '🥇' },
-  { place: 3, height: 'h-28', color: 'bg-bubble', medal: '🥉' },
+  { place: 2, height: 'h-38', color: 'bg-sky', medal: '🥈' },
+  { place: 1, height: 'h-44', color: 'bg-sun', medal: '🥇' },
+  { place: 3, height: 'h-32', color: 'bg-bubble', medal: '🥉' },
 ];
 
 export default function HostFinal({ room, act }: { room: RoomState; act: HostAct }) {
@@ -17,11 +18,11 @@ export default function HostFinal({ room, act }: { room: RoomState; act: HostAct
   const winners = ranked.filter((p) => p.score === ranked[0]?.score);
 
   return (
-    <div className="relative flex h-full flex-col items-center justify-between gap-6 overflow-hidden px-8 pb-8 pt-4 compact:h-auto compact:min-h-full">
+    <div className="relative flex h-full flex-col items-center justify-between gap-4 overflow-hidden px-8 pb-6 pt-2 compact:h-auto compact:min-h-full">
       <Confetti />
       <div className="relative z-10 text-center">
         <div className="text-2xl font-semibold uppercase tracking-[0.3em] opacity-70">The greatest mind{winners.length > 1 ? 's' : ''}</div>
-        <div className="anim-slam font-display text-7xl font-bold text-sun">
+        <div className="anim-slam font-display text-6xl font-bold text-sun">
           {winners.map((w) => w.name).join(' & ')}
         </div>
       </div>
@@ -32,7 +33,7 @@ export default function HostFinal({ room, act }: { room: RoomState; act: HostAct
           if (!p) return <div key={place} className="w-44" />;
           return (
             <div key={p.id} className="anim-pop flex w-44 flex-col items-center gap-2" style={{ animationDelay: `${(3 - place) * 0.4}s` }}>
-              <Head color={p.color} face={p.face} size={place === 1 ? 110 : 84} crown={place === 1} className="anim-bob" />
+              <Head color={p.color} face={p.face} size={place === 1 ? 96 : 76} crown={place === 1} className="anim-bob" />
               <div className="max-w-full truncate text-2xl font-bold">{p.name}</div>
               <div className={`card flex w-full ${height} flex-col items-center justify-start gap-1 !rounded-b-none pt-3 ${color}`}>
                 <div className="text-4xl">{medal}</div>
@@ -54,6 +55,12 @@ export default function HostFinal({ room, act }: { room: RoomState; act: HostAct
               <span className="font-display text-xl font-bold">{p.score}</span>
             </div>
           ))}
+        </div>
+      )}
+
+      {room.awards && room.awards.length > 0 && (
+        <div className="relative z-10 w-full max-w-6xl">
+          <Awards awards={room.awards} players={room.players} />
         </div>
       )}
 
