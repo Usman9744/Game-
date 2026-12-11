@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { SCORING, VOTE_SECONDS, type AnswerGroup, type PublicPlayer, type RoomState } from '../../shared/types';
+import { POWER_INFO, SCORING, VOTE_SECONDS, type AnswerGroup, type PowerPlay, type PublicPlayer, type RoomState } from '../../shared/types';
+import { normalizeAnswer } from '../../shared/scoring';
 import { Head } from '../components/Head';
 import { DoubleChip, ModeBadge, PromptText, TimerRing, prefersReducedMotion } from '../components/ui';
 import { useCountdown } from '../lib/useGame';
@@ -14,6 +15,18 @@ export default function HostReveal({ room, offset, act }: { room: RoomState; off
   const lone = groups.filter((g) => g.members.length === 1);
   const byId = useMemo(() => new Map(room.players.map((p) => [p.id, p])), [room.players]);
   const scored = room.phase === 'results';
+  const plays = round.powers;
+  /** "playerId|groupId" for every banked answer, to tag its chip. */
+  const banked = useMemo(() => {
+    const set = new Set<string>();
+    for (const play of plays) {
+      if (play.power !== 'banker') continue;
+      const key = normalizeAnswer(play.answer ?? '');
+      const g = groups.find((x) => x.variants.includes(key) && x.members.some((m) => m.playerId === play.playerId));
+      if (g) set.add(`${play.playerId}|${g.id}`);
+    }
+    return set;
+  }, [plays, groups]);
 
   // ---- Fly-out animation: every answer chip starts at its owner's head and lands in its pile. ----
   const headRefs = useRef(new Map<string, HTMLDivElement | null>());
@@ -122,9 +135,9 @@ export default function HostReveal({ room, offset, act }: { room: RoomState; off
               {scored && (
                 <>
                   <div className="text-sm opacity-70">{p.score} pts</div>
-                  {pts > 0 && (
-                    <div className="anim-float absolute top-3 font-display text-3xl font-bold text-sun" style={{ animationDelay: '.3s' }}>
-                      +{pts}
+                  {pts !== 0 && (
+                    <div className={`anim-float absolute top-3 font-display text-3xl font-bold ${pts > 0 ? 'text-sun' : 'text-bubble'}`} style={{ animationDelay: '.3s' }}>
+                      {pts > 0 ? '+' : '−'}{Math.abs(pts)}
                     </div>
                   )}
                 </>
@@ -134,13 +147,15 @@ export default function HostReveal({ room, offset, act }: { room: RoomState; off
         })}
       </div>
 
+      {!scored && plays.length > 0 && <PowerStrip plays={plays} byId={byId} />}
+
       <div className={`grid min-h-0 flex-1 gap-4 ${scored ? 'lg:grid-cols-[1fr_300px]' : ''}`}>
         {/* Piles */}
         <div ref={boardRef} className="no-scrollbar min-h-0 overflow-y-auto compact:overflow-visible">
           {groups.length === 0 && <div className="grid h-full place-items-center text-2xl opacity-60">Nobody answered! 🦗</div>}
           <div className="flex flex-wrap content-start justify-center gap-6 pt-4">
             {piles.map((g) => (
-              <Pile key={g.id} group={g} byId={byId} scored={scored} order={order.get(g.id) ?? 0}
+              <Pile key={g.id} group={g} byId={byId} scored={scored} order={order.get(g.id) ?? 0} banked={banked}
                 firstChip={chipIndexStart.get(g.id) ?? 0} mode={round.mode} partners={round.partners} />
             ))}
           </div>
@@ -157,6 +172,7 @@ export default function HostReveal({ room, offset, act }: { room: RoomState; off
                       {p && <Head color={p.color} face={p.face} size={34} />}
                       {m.raw}
                       <span className="text-base opacity-60">· {p?.name}</span>
+                      {banked.has(`${m.playerId}|${g.id}`) && <BankTag />}
                     </div>
                   );
                 })}
@@ -200,6 +216,7 @@ export default function HostReveal({ room, offset, act }: { room: RoomState; off
                 })()}
               </section>
             )}
+            {plays.length > 0 && <PowerResults plays={plays} byId={byId} />}
             <div className="text-xl font-bold">Standings</div>
             {standings.map((p, i) => (
               <div key={p.id} className="flex items-center gap-2 rounded-2xl bg-white/5 px-2 py-1.5">
@@ -207,6 +224,7 @@ export default function HostReveal({ room, offset, act }: { room: RoomState; off
                 <Head color={p.color} face={p.face} size={30} />
                 <div className="min-w-0 flex-1 truncate font-semibold">{p.name}</div>
                 {(round.pointsByPlayer?.[p.id] ?? 0) > 0 && <div className="text-sm font-bold text-mint">+{round.pointsByPlayer![p.id]}</div>}
+                {(round.pointsByPlayer?.[p.id] ?? 0) < 0 && <div className="text-sm font-bold text-bubble">−{-round.pointsByPlayer![p.id]}</div>}
                 <div className="w-10 text-right font-display text-xl font-bold">{p.score}</div>
               </div>
             ))}
@@ -217,7 +235,7 @@ export default function HostReveal({ room, offset, act }: { room: RoomState; off
       {/* Footer controls */}
       <div className="flex items-center justify-between gap-4 compact:flex-col compact:items-stretch compact:gap-3">
         {scored ? (
-          <div className="text-lg opacity-75 compact:text-base">Points: each answer scores 1 per player in its pile{round.mode === 'single' ? ' (×2 in Single Shot)' : ''}{round.mode === 'partner' ? ` · +${SCORING.partnerBonus} partner bonus` : ''}{room.settings.combos ? ' · 🔥 streaks and 🐝 hive mind add bonuses' : ''}.</div>
+          <div className="text-lg opacity-75 compact:text-base">Points: each answer scores 1 per player in its pile{round.mode === 'single' ? ' (×2 in Single Shot)' : ''}{round.mode === 'partner' ? ` · +${SCORING.partnerBonus} partner bonus` : ''}{room.settings.combos ? ' · 🔥 streaks and 🐝 hive mind add bonuses' : ''}{plays.length ? ' · power-ups on the right' : ''}.</div>
         ) : (
           <div className="flex min-w-0 flex-col gap-1 text-lg compact:text-base">
             {round.suggestions.length > 0 && (
@@ -257,7 +275,74 @@ export default function HostReveal({ room, offset, act }: { room: RoomState; off
   );
 }
 
-function Pile({ group, byId, scored, order, firstChip, mode, partners }: {
+const BankTag = () => (
+  <span className="ml-0.5 rounded-full bg-sun px-2 text-lg leading-snug text-ink" title="Banked">💰</span>
+);
+
+/** Before scoring: who is playing what this round. */
+function PowerStrip({ plays, byId }: { plays: PowerPlay[]; byId: Map<string, PublicPlayer> }) {
+  return (
+    <section aria-label="Power plays" className="anim-pop flex flex-wrap items-center justify-center gap-2">
+      <span className="text-sm font-bold uppercase tracking-widest opacity-60">Power plays</span>
+      {plays.map((play) => (
+        <span key={play.playerId + play.power} className="flex items-center gap-1.5 rounded-full bg-sun/15 py-0.5 pl-1 pr-3 text-lg ring-1 ring-sun/40">
+          <PlayHead id={play.playerId} byId={byId} />
+          {describePlay(play, byId)}
+        </span>
+      ))}
+    </section>
+  );
+}
+
+/** After scoring: what each power-up earned. */
+function PowerResults({ plays, byId }: { plays: PowerPlay[]; byId: Map<string, PublicPlayer> }) {
+  return (
+    <section aria-label="Power-ups" className="mb-2 flex flex-col gap-1.5">
+      <div className="text-xl font-bold">Power-ups</div>
+      {plays.map((play) => {
+        const pts = play.points ?? 0;
+        return (
+          <div key={play.playerId + play.power} className="anim-pop flex items-center gap-2 rounded-2xl bg-sun/10 px-2 py-1.5">
+            <PlayHead id={play.playerId} byId={byId} />
+            <div className="min-w-0 flex-1 leading-tight">
+              <div className="break-words font-semibold">{describePlay(play, byId)}</div>
+              <div className="text-xs opacity-75">{outcome(play, byId)}</div>
+            </div>
+            <div className={`font-display text-xl font-bold ${pts > 0 ? 'text-sun' : pts < 0 ? 'text-bubble' : 'opacity-50'}`}>
+              {pts > 0 ? `+${pts}` : pts < 0 ? `−${-pts}` : '+0'}
+            </div>
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+
+function PlayHead({ id, byId }: { id: string; byId: Map<string, PublicPlayer> }) {
+  const p = byId.get(id);
+  return p ? <Head color={p.color} face={p.face} size={26} /> : null;
+}
+
+function describePlay(play: PowerPlay, byId: Map<string, PublicPlayer>): string {
+  const name = byId.get(play.playerId)?.name ?? 'Someone';
+  const e = POWER_INFO[play.power].emoji;
+  if (play.power === 'allIn') return `${e} ${name} is all in`;
+  if (play.power === 'jinx') return `${e} ${name} jinxed ${byId.get(play.targetId ?? '')?.name ?? 'someone'}`;
+  return `${e} ${name} banked “${play.answer}”`;
+}
+
+function outcome(play: PowerPlay, byId: Map<string, PublicPlayer>): string {
+  const pts = play.points ?? 0;
+  if (play.power === 'allIn') return pts > 0 ? 'answer points doubled' : 'nothing to double this time';
+  if (play.power === 'jinx') {
+    const target = byId.get(play.targetId ?? '')?.name ?? 'They';
+    return pts > 0 ? `${target} matched nobody!` : `${target} escaped the jinx`;
+  }
+  return pts > 0 ? 'someone matched it' : 'nobody matched it';
+}
+
+function Pile({ group, byId, scored, order, firstChip, mode, partners, banked }: {
+  banked: Set<string>;
   group: AnswerGroup;
   byId: Map<string, PublicPlayer>;
   scored: boolean;
@@ -288,6 +373,7 @@ function Pile({ group, byId, scored, order, firstChip, mode, partners }: {
               {p && <Head color={p.color} face={p.face} size={30} />}
               <span>{p?.name ?? '?'}</span>
               {showRaw && <span className="font-normal opacity-60">“{m.raw}”</span>}
+              {banked.has(`${m.playerId}|${group.id}`) && <BankTag />}
             </div>
           );
         })}

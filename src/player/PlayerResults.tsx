@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import type { RoomState, YouState } from '../../shared/types';
+import { POWER_INFO, type RoomState, type YouState } from '../../shared/types';
 import { Head } from '../components/Head';
 import { haptic } from '../lib/haptics';
 import type { PlayerAct } from './PlayerApp';
@@ -16,15 +16,18 @@ export default function PlayerResults({ room, you, act }: { room: RoomState; you
   const byId = new Map(room.players.map((p) => [p.id, p]));
   const myStreaks = (round.combos?.streaks ?? []).filter((s) => s.players.includes(you.id));
   const hive = round.combos?.hiveMind?.playerId === you.id ? round.combos.hiveMind : null;
+  const myPlays = round.powers.filter((p) => p.playerId === you.id);
+  const jinxedBy = round.powers.filter((p) => p.power === 'jinx' && p.targetId === you.id);
+  const signed = (n: number) => (n < 0 ? `−${-n}` : `+${n}`);
 
   useEffect(() => { if (pts > 0) haptic(60); }, [pts]);
 
   return (
     <div className="flex flex-1 flex-col gap-5 pt-6">
       <div className="text-center">
-        <div className={`anim-slam font-display text-7xl font-bold ${pts > 0 ? 'text-sun' : 'opacity-60'}`}>+{pts}</div>
+        <div className={`anim-slam font-display text-7xl font-bold ${pts > 0 ? 'text-sun' : pts < 0 ? 'text-bubble' : 'opacity-60'}`}>{signed(pts)}</div>
         <div className="mt-1 text-lg opacity-80">
-          {pts === 0 ? 'Nobody was on your wavelength 🙈' : pts >= 8 ? 'Great minds! 🧠' : 'Nice thinking alike!'}
+          {pts < 0 ? 'Ouch, the bank bounced 💸' : pts === 0 ? 'Nobody was on your wavelength 🙈' : pts >= 8 ? 'Great minds! 🧠' : 'Nice thinking alike!'}
         </div>
       </div>
 
@@ -71,6 +74,28 @@ export default function PlayerResults({ room, you, act }: { room: RoomState; you
             <div className="font-display text-2xl font-bold">+{hive.bonus}</div>
           </div>
         )}
+        {myPlays.map((play) => {
+          const n = play.points ?? 0;
+          const target = byId.get(play.targetId ?? '')?.name ?? 'them';
+          const title = play.power === 'allIn' ? 'All in' : play.power === 'jinx' ? `Jinxed ${target}` : `Banked “${play.answer}”`;
+          const note = play.power === 'allIn' ? (n > 0 ? 'answer points doubled' : 'nothing to double')
+            : play.power === 'jinx' ? (n > 0 ? `${target} matched nobody!` : `${target} escaped`)
+            : n > 0 ? 'someone matched it' : 'nobody matched it';
+          return (
+            <div key={play.power} className="anim-pop flex items-center justify-between rounded-2xl bg-sun/15 px-4 py-2.5">
+              <div className="min-w-0">
+                <div className="truncate font-semibold">{POWER_INFO[play.power].emoji} {title}</div>
+                <div className="text-xs opacity-70">{note}</div>
+              </div>
+              <div className={`font-display text-2xl font-bold ${n < 0 ? 'text-bubble' : n === 0 ? 'opacity-40' : ''}`}>{signed(n)}</div>
+            </div>
+          );
+        })}
+        {jinxedBy.map((play) => (
+          <div key={play.playerId} className="rounded-2xl bg-white/5 px-4 py-2 text-center text-sm">
+            {POWER_INFO.jinx.emoji} {byId.get(play.playerId)?.name ?? 'Someone'} jinxed you… {(play.points ?? 0) > 0 ? 'and it worked 😬' : 'but you escaped 😎'}
+          </div>
+        ))}
       </div>
 
       {me && (
