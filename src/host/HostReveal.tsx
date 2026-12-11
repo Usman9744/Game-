@@ -94,7 +94,7 @@ export default function HostReveal({ room, offset, act }: { room: RoomState; off
   const isLast = round.number >= room.settings.rounds;
 
   return (
-    <div className="flex h-full flex-col gap-3 px-6 pb-5 pt-3">
+    <div className="flex h-full flex-col gap-3 px-6 pb-5 pt-3 compact:h-auto">
       {/* Prompt recap */}
       <div className="flex items-center justify-between gap-4">
         <div className="text-xl opacity-80">Round {round.number}/{room.settings.rounds}</div>
@@ -127,7 +127,7 @@ export default function HostReveal({ room, offset, act }: { room: RoomState; off
 
       <div className={`grid min-h-0 flex-1 gap-4 ${scored ? 'lg:grid-cols-[1fr_300px]' : ''}`}>
         {/* Piles */}
-        <div ref={boardRef} className="no-scrollbar min-h-0 overflow-y-auto">
+        <div ref={boardRef} className="no-scrollbar min-h-0 overflow-y-auto compact:overflow-visible">
           {groups.length === 0 && <div className="grid h-full place-items-center text-2xl opacity-60">Nobody answered! 🦗</div>}
           <div className="flex flex-wrap content-start justify-center gap-6 pt-4">
             {piles.map((g) => (
@@ -158,7 +158,7 @@ export default function HostReveal({ room, offset, act }: { room: RoomState; off
 
         {/* Standings (after scoring) */}
         {scored && (
-          <aside className="panel anim-pop flex min-h-0 flex-col gap-2 overflow-y-auto p-4">
+          <aside className="panel anim-pop flex min-h-0 flex-col gap-2 overflow-y-auto p-4 compact:overflow-visible">
             <div className="text-xl font-bold">Standings</div>
             {standings.map((p, i) => (
               <div key={p.id} className="flex items-center gap-2 rounded-2xl bg-white/5 px-2 py-1.5">

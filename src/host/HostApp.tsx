@@ -104,7 +104,7 @@ export default function HostApp({ code }: { code?: string }) {
   const joinUrl = `${joinBase}/${room.code}`;
 
   return (
-    <div className="bg-party relative flex h-full flex-col overflow-hidden">
+    <div className="bg-party relative flex h-full flex-col overflow-hidden compact:h-auto compact:min-h-full compact:overflow-x-clip compact:overflow-y-visible">
       <ConnectionBanner connected={connected} />
       <Announcer message={
         room.phase === 'lobby' ? `Room ${room.code.split('').join(' ')}. ${room.players.length} players joined.`

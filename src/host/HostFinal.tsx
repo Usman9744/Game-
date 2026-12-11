@@ -17,7 +17,7 @@ export default function HostFinal({ room, act }: { room: RoomState; act: HostAct
   const winners = ranked.filter((p) => p.score === ranked[0]?.score);
 
   return (
-    <div className="relative flex h-full flex-col items-center justify-between gap-6 overflow-hidden px-8 pb-8 pt-4">
+    <div className="relative flex h-full flex-col items-center justify-between gap-6 overflow-hidden px-8 pb-8 pt-4 compact:h-auto compact:min-h-full">
       <Confetti />
       <div className="relative z-10 text-center">
         <div className="text-2xl font-semibold uppercase tracking-[0.3em] opacity-70">The greatest mind{winners.length > 1 ? 's' : ''}</div>

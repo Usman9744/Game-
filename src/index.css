@@ -16,6 +16,12 @@
 }
 
 html, body, #root { height: 100%; }
+
+/* Phones (portrait or landscape) get a scrolling page instead of the fixed TV layout. */
+@custom-variant compact {
+  @media (max-width: 767px) { @slot; }
+  @media (max-height: 500px) { @slot; }
+}
 body {
   margin: 0;
   background: var(--color-night);
