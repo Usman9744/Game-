@@ -27,7 +27,7 @@ export default function PlayerResults({ room, you, act }: { room: RoomState; you
       <div className="text-center">
         <div className={`anim-slam font-display text-7xl font-bold ${pts > 0 ? 'text-sun' : pts < 0 ? 'text-bubble' : 'opacity-60'}`}>{signed(pts)}</div>
         <div className="mt-1 text-lg opacity-80">
-          {pts < 0 ? 'Ouch, the bank bounced 💸' : pts === 0 ? 'Nobody was on your wavelength 🙈' : pts >= 8 ? 'Great minds! 🧠' : 'Nice thinking alike!'}
+          {pts < 0 ? 'Ouch, the bank bounced 💸' : pts === 0 ? 'Nobody was on your wavelength 🙈' : pts >= 8 ? 'Total hive mind! 🐝' : 'Nice thinking alike!'}
         </div>
       </div>
 

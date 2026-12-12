@@ -2,7 +2,7 @@
   "name": "great-minds",
   "version": "1.0.0",
   "private": true,
-  "description": "Great Minds — a phone-controlled party game where you score by thinking alike.",
+  "description": "Hive Mind — a phone-controlled party game where you score by thinking alike.",
   "type": "module",
   "scripts": {
     "dev": "concurrently -k -n server,web -c magenta,cyan \"tsx watch server/index.ts\" \"vite\"",

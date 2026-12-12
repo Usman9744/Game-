@@ -1,4 +1,4 @@
-# 🧠 Great Minds — think alike, score together
+# 🐝 Hive Mind — think alike, score together
 
 A phone-controlled party game for **3–12 players**. One screen (TV, laptop or projector) shows the
 prompt; everyone answers secretly on their phone. Answers fly out of each player's head and pile up

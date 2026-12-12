@@ -18,13 +18,13 @@ export function Logo({ size = 'md' }: { size?: 'sm' | 'md' | 'lg' }) {
   const text = size === 'lg' ? 'text-6xl md:text-7xl' : size === 'md' ? 'text-4xl' : 'text-2xl';
   const head = size === 'lg' ? 56 : size === 'md' ? 38 : 26;
   return (
-    <div className="flex items-center gap-3 select-none" role="img" aria-label="Great Minds">
+    <div className="flex items-center gap-3 select-none" role="img" aria-label="Hive Mind">
       <div className="relative" style={{ width: head * 1.5, height: head }}>
         <div className="absolute left-0 top-0"><Head color="#ff5d8f" face="grin" size={head} /></div>
         <div className="absolute top-0" style={{ left: head * 0.5 }}><Head color="#ffd23f" face="grin" size={head} /></div>
       </div>
       <div className={`font-display font-bold leading-none tracking-tight ${text}`}>
-        Great <span className="text-sun">Minds</span>
+        Hive <span className="text-sun">Mind</span>
       </div>
     </div>
   );

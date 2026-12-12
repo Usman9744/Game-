@@ -84,7 +84,7 @@ export default function HostLobby({ room, act, joinUrl, joinBase, showToast }: P
           </div>
           {players.length === 0 ? (
             <div className="grid flex-1 place-items-center text-xl opacity-60">
-              <span className="dots">Waiting for great minds to join</span>
+              <span className="dots">Waiting for minds to join the hive</span>
             </div>
           ) : (
             <div className="flex flex-wrap content-start gap-4 overflow-y-auto">

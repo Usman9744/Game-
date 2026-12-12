@@ -316,7 +316,7 @@ function InviteButton({ code }: { code: string }) {
   const [msg, setMsg] = useState('');
   const invite = async () => {
     const url = `${window.location.origin}/${code}`;
-    const result = await shareOrCopy(url, 'Join my Great Minds game!');
+    const result = await shareOrCopy(url, 'Join my Hive Mind game!');
     setMsg(result === 'copied' ? 'Invite link copied!' : result === 'failed' ? `Share this link: ${url}` : '');
   };
   return (

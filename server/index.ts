@@ -37,7 +37,7 @@ async function loadCertificate(): Promise<{ key: string; cert: string }> {
     }
   } catch { /* no cached certificate yet */ }
   const days = 365;
-  const pems = await selfsigned.generate([{ name: 'commonName', value: 'Great Minds (local)' }], {
+  const pems = await selfsigned.generate([{ name: 'commonName', value: 'Hive Mind (local)' }], {
     keySize: 2048,
     notBeforeDate: new Date(Date.now() - 86_400_000),
     notAfterDate: new Date(Date.now() + days * 86_400_000),
@@ -244,7 +244,7 @@ http.listen(PORT, () => {
   const lan = lanAddresses();
   const port = PROD ? PORT : 5173;
   const proto = HTTPS ? 'https' : 'http';
-  console.log(`\n  🧠  Great Minds server running${PROD ? '' : ' (dev mode — open the Vite URL below)'}\n`);
+  console.log(`\n  🐝  Hive Mind server running${PROD ? '' : ' (dev mode — open the Vite URL below)'}\n`);
   console.log(`  TV / host screen:  ${proto}://localhost:${port}/host`);
   for (const ip of lan) console.log(`  Phones on Wi-Fi:   ${proto}://${ip}:${port}`);
   if (HTTPS) console.log('\n  HTTPS uses a self-signed certificate: each device shows a warning once.\n  Choose "Advanced" → "Proceed" (Android/desktop) or "Show Details" → "visit this website" (iPhone).');
