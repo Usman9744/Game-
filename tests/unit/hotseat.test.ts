@@ -168,3 +168,36 @@ describe('hot seat rounds in a game', () => {
     expect(state().round!).toMatchObject({ number: 2, hotSeat: null, last: true });
   });
 });
+
+describe('hot seat deck', () => {
+  it('has plenty of prompts, each naming the player once, no repeats', async () => {
+    const { HOT_SEAT_PROMPTS, fillName } = await import('../../shared/prompts-hotseat');
+    expect(HOT_SEAT_PROMPTS.length).toBeGreaterThanOrEqual(40);
+    expect(new Set(HOT_SEAT_PROMPTS.map((p) => p.text.toLowerCase())).size).toBe(HOT_SEAT_PROMPTS.length);
+    expect(new Set(HOT_SEAT_PROMPTS.map((p) => p.id)).size).toBe(HOT_SEAT_PROMPTS.length);
+    for (const p of HOT_SEAT_PROMPTS) {
+      expect(p.text.match(/\{name\}/g)?.length, p.text).toBe(1);
+      expect(p.kind).toBe('one');
+      expect(fillName(p.text, 'Ali')).not.toContain('{');
+    }
+    // Most work with any packs; a few only come up with Pakistan or Football on.
+    expect(HOT_SEAT_PROMPTS.filter((p) => !p.pack).length).toBeGreaterThanOrEqual(30);
+    expect(new Set(HOT_SEAT_PROMPTS.map((p) => p.pack).filter(Boolean))).toEqual(new Set(['pakistan', 'football']));
+  });
+
+  it('only deals pack prompts when that pack is on', () => {
+    for (let trial = 0; trial < 30; trial++) {
+      const room = new Room('TEST', () => {});
+      room.updateSettings({ packs: ['everyday'], rounds: 1, hotSeat: 3, rankings: false, comeback: false });
+      for (const name of ['Ana', 'Bo', 'Cy']) room.join({ name }, `s-${name}`);
+      room.start();
+      room.endAnswering(); room.finishReview(); room.next();
+      for (let k = 0; k < 9; k++) {
+        expect(room.publicState().round!.prompt.pack).toBeUndefined();
+        room.endAnswering(); room.finishReview();
+        if (k < 8) room.next();
+      }
+      room.clearTimers();
+    }
+  });
+});
