@@ -357,6 +357,10 @@ function announce(room: RoomState, you: YouState): string {
     case 'lobby':
       return `In the lobby with ${room.players.length} players.`;
     case 'answering':
+      if (r?.hotSeat) {
+        const seat = room.players.find((p) => p.id === r.hotSeat!.playerId)?.name ?? 'Someone';
+        return `Hot seat ${r.hotSeat.turn} of ${r.hotSeat.of}. ${r.hotSeat.playerId === you.id ? 'You are in the hot seat: answer honestly.' : `Guess what ${seat} will put.`} ${r.prompt.text}.`;
+      }
       return r ? `Round ${r.number} of ${room.settings.rounds}. ${r.prompt.kind === 'one' ? 'One answer' : r.prompt.kind === 'rank' ? `Rank ${r.answerCount}` : `Name ${r.answerCount}`}: ${r.prompt.text}.` : '';
     case 'review':
       if (r?.vote) return `Objection vote: ${r.vote.kind === 'split' ? 'split' : 'merge'} ${r.vote.labels.join(' and ')}?`;

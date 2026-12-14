@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { CALL_IT_INFO, POWER_INFO, type RoomState, type YouState } from '../../shared/types';
+import { CALL_IT_INFO, HOT_SEAT_INFO, POWER_INFO, type RoomState, type YouState } from '../../shared/types';
 import { Head } from '../components/Head';
 import { haptic } from '../lib/haptics';
 import type { PlayerAct } from './PlayerApp';
@@ -22,6 +22,8 @@ export default function PlayerResults({ room, you, act }: { room: RoomState; you
   const jinxedBy = round.powers.filter((p) => p.power === 'jinx' && p.targetId === you.id);
   const myCall = round.calls?.find((c) => c.playerId === you.id);
   const biggest = (round.groups ?? []).find((g) => g.id === myCall?.pileId) ?? (round.groups ?? []).find((g) => g.members.length >= 2);
+  const hot = round.hotSeatResult;
+  const seat = round.hotSeat ? byId.get(round.hotSeat.playerId) : undefined;
   const signed = (n: number) => (n < 0 ? `−${-n}` : `+${n}`);
 
   useEffect(() => { if (pts > 0) haptic(60); }, [pts]);
@@ -31,12 +33,27 @@ export default function PlayerResults({ room, you, act }: { room: RoomState; you
       <div className="text-center">
         <div className={`anim-slam font-display text-7xl font-bold ${pts > 0 ? 'text-sun' : pts < 0 ? 'text-bubble' : 'opacity-60'}`}>{signed(pts)}</div>
         <div className="mt-1 text-lg opacity-80">
-          {pts < 0 ? 'Ouch, the bank bounced 💸' : pts === 0 ? 'Nobody was on your wavelength 🙈' : pts >= 8 ? 'Total hive mind! 🐝' : 'Nice thinking alike!'}
+          {hot ? (pts > 0 ? 'Mind reader! 🔥' : 'Not this time 🙈') : pts < 0 ? 'Ouch, the bank bounced 💸' : pts === 0 ? 'Nobody was on your wavelength 🙈' : pts >= 8 ? 'Total hive mind! 🐝' : 'Nice thinking alike!'}
         </div>
       </div>
 
+      {hot && seat && (
+        <div className="anim-pop flex items-center justify-between rounded-2xl bg-bubble/25 px-4 py-2.5">
+          <div className="min-w-0">
+            {seat.id === you.id ? (<>
+              <div className="font-semibold">{HOT_SEAT_INFO.emoji} {hot.answer === null ? 'You didn’t answer' : `${hot.correct.length} of ${hot.guessers} guessed you`}</div>
+              <div className="text-xs opacity-70">{hot.answer === null ? 'nobody could score' : hot.seatPoints > 0 ? 'at least half got it: bonus!' : `needed ${hot.needed} for the bonus`}</div>
+            </>) : (<>
+              <div className="truncate font-semibold">{HOT_SEAT_INFO.emoji} {hot.correct.includes(you.id) ? `You know ${seat.name}!` : `${seat.name} put “${hot.answer ?? '…nothing'}”`}</div>
+              <div className="text-xs opacity-70">{hot.correct.includes(you.id) ? `you guessed “${hot.answer}”` : 'your guess missed'}</div>
+            </>)}
+          </div>
+          <div className={`font-display text-2xl font-bold ${pts > 0 ? '' : 'opacity-40'}`}>+{pts}</div>
+        </div>
+      )}
+
       <div className="flex flex-col gap-2">
-        {mine.map((g) => {
+        {!hot && mine.map((g) => {
           const mineRaw = g.members.find((m) => m.playerId === you.id)?.raw;
           const matched = g.members.length > 1;
           return (

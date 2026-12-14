@@ -1,4 +1,4 @@
-import type { PackId, Prompt } from './types';
+import { HOT_SEAT_CATEGORY, type PackId, type Prompt } from './types';
 
 /**
  * Hot seat prompts: about the player in the seat. "{name}" becomes their name.
@@ -62,7 +62,7 @@ const DECK: Array<[string, PackId?]> = [
 export const HOT_SEAT_PROMPTS: Prompt[] = DECK.map(([text, pack], i) => ({
   id: `hot-${i + 1}`,
   text,
-  category: 'Hot seat',
+  category: HOT_SEAT_CATEGORY,
   kind: 'one',
   style: 'think',
   ...(pack ? { pack } : {}),

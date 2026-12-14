@@ -20,6 +20,8 @@ export default function PlayerReview({ room, you, offset, act }: { room: RoomSta
   const [picking, setPicking] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);
   const ranking = round.prompt.kind === 'rank';
+  const seatId = round.hotSeat?.playerId;
+  const seatName = room.players.find((p) => p.id === seatId)?.name ?? 'them';
   const canObject = you.objectionsLeft > 0 && !ranking;
 
   // If the piles change (e.g. a merge passed), drop selections that no longer exist.
@@ -70,7 +72,7 @@ export default function PlayerReview({ room, you, offset, act }: { room: RoomSta
   };
 
   const rowProps = (g: AnswerGroup) => ({
-    g, room, youId: you.id, picking,
+    g, room, youId: you.id, picking, seatId,
     selected: picked.includes(g.id),
     onTap: () => toggle(g.id),
     onSplit: canObject && !picking && g.variants.length > 1 ? () => callSplit(g.id) : undefined,
@@ -93,7 +95,9 @@ export default function PlayerReview({ room, you, offset, act }: { room: RoomSta
         <div className="text-center">
           <h2 className="font-display text-2xl font-bold">How did you do?</h2>
           <div className="text-sm opacity-75">
-            {ranking ? 'Each spot you share with someone scores. Same whole order? Bonus!' : 'Piles of 2+ players score. Spot a near-miss? Object!'}
+            {seatId
+              ? seatId === you.id ? 'Who guessed your answer? Same thing spelled differently? Object!' : `Did you guess ${seatName}’s answer? Same thing spelled differently? Object!`
+              : ranking ? 'Each spot you share with someone scores. Same whole order? Bonus!' : 'Piles of 2+ players score. Spot a near-miss? Object!'}
           </div>
         </div>
       )}
@@ -147,15 +151,17 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-function GroupRow({ g, room, youId, picking, selected, onTap, onSplit }: {
-  g: AnswerGroup; room: RoomState; youId: string; picking: boolean; selected: boolean; onTap: () => void; onSplit?: () => void;
+function GroupRow({ g, room, youId, picking, selected, onTap, onSplit, seatId }: {
+  g: AnswerGroup; room: RoomState; youId: string; picking: boolean; selected: boolean; onTap: () => void; onSplit?: () => void; seatId?: string;
 }) {
   const size = g.members.length;
-  const matched = size > 1;
+  const seatPile = !!seatId && g.members.some((m) => m.playerId === seatId);
+  // Hot seat: only the seat's pile scores (and the seat's own points come with the results).
+  const matched = seatId ? seatPile && size > 1 && youId !== seatId : size > 1;
   const mine = g.members.some((m) => m.playerId === youId);
   const merged = g.variants.length > 1;
   const byId = new Map(room.players.map((p) => [p.id, p]));
-  const names = g.members.map((m) => (m.playerId === youId ? 'You' : byId.get(m.playerId)?.name ?? '?'));
+  const names = g.members.map((m) => `${m.playerId === youId ? 'You' : byId.get(m.playerId)?.name ?? '?'}${m.playerId === seatId ? ' 🔥' : ''}`);
   const summary = `${g.label}, ${size} player${size === 1 ? '' : 's'}: ${names.join(', ')}${merged ? ', merged' : ''}${mine ? (matched ? `, you score ${g.points}` : ', no points') : ''}`;
 
   const body = (
@@ -176,7 +182,7 @@ function GroupRow({ g, room, youId, picking, selected, onTap, onSplit }: {
           {merged && <span className="shrink-0 rounded bg-grape/40 px-1">merged</span>}
         </div>
       </div>
-      {mine && <div aria-hidden="true" className={`text-sm font-bold ${matched ? 'text-mint' : 'opacity-60'}`}>{matched ? `+${g.points}` : '0'}</div>}
+      {mine && <div aria-hidden="true" className={`text-sm font-bold ${matched ? 'text-mint' : 'opacity-60'}`}>{seatPile && youId === seatId ? '🔥' : matched ? `+${g.points}` : '0'}</div>}
       {picking && <div aria-hidden="true" className="text-xl">{selected ? '✅' : '⬜️'}</div>}
     </>
   );

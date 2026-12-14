@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { CALL_IT_INFO, MODE_INFO, RANK_INFO, type Mode, type RoomState } from '../../shared/types';
+import { CALL_IT_INFO, HOT_SEAT, HOT_SEAT_INFO, MODE_INFO, RANK_INFO, type Mode, type RoomState } from '../../shared/types';
 import { Head } from '../components/Head';
-import { DoubleChip, PickedChip, StyleChip, TimerRing, prefersReducedMotion, useCompact } from '../components/ui';
+import { DoubleChip, PickedChip, StyleChip, roundLabel, TimerRing, prefersReducedMotion, useCompact } from '../components/ui';
 import { ProgressRing, RingArea, stillThinking } from './answering/ProgressRing';
 import { PlayerBar } from './answering/PlayerBar';
 import { Scene } from './answering/Scenes';
@@ -30,6 +30,7 @@ export default function HostAnswering({ room, offset, act }: { room: RoomState; 
       <div className="flex w-full flex-col items-center gap-2">
         <PromptBanner room={room} seconds={seconds} />
         <RoundDots current={round.number} total={room.settings.rounds} doubleLast={room.settings.doubleFinal} />
+        {round.hotSeat && <HotSeatSpotlight room={room} />}
         {round.mode === 'partner' && round.partners.length > 0 && (
           <div className="flex flex-wrap justify-center gap-2">
             {round.partners.map((team) => (
@@ -68,6 +69,21 @@ export default function HostAnswering({ room, offset, act }: { room: RoomState; 
   );
 }
 
+/** Who's in the hot seat, under the prompt. */
+function HotSeatSpotlight({ room }: { room: RoomState }) {
+  const seat = room.players.find((p) => p.id === room.round!.hotSeat!.playerId);
+  if (!seat) return null;
+  return (
+    <div className="anim-pop flex items-center gap-4 rounded-full border-2 border-bubble/70 bg-night-2/85 py-1.5 pl-1.5 pr-6 shadow-[0_6px_0_rgba(0,0,0,.25)] backdrop-blur compact:gap-2 compact:pr-4">
+      <Head color={seat.color} face={seat.face} size={60} className="anim-bob" />
+      <div className="leading-tight">
+        <div className="font-display text-2xl font-bold compact:text-lg">{HOT_SEAT_INFO.emoji} {seat.name} is in the hot seat</div>
+        <div className="opacity-80 compact:text-sm">Everyone else: guess what {seat.name} will put! +{HOT_SEAT.guessBonus} for a right guess</div>
+      </div>
+    </div>
+  );
+}
+
 const MODE_CHIP: Record<Mode, string> = {
   classic: '🧠', single: '🎯', rapid: '⚡', partner: '🤝',
 };
@@ -84,15 +100,19 @@ function PromptBanner({ room, seconds }: { room: RoomState; seconds: number }) {
     <div key={round.prompt.id}
       className="anim-pop flex w-full max-w-6xl items-center gap-5 rounded-[2rem] border-2 border-white/15 bg-night-2/85 px-5 py-3 shadow-[0_8px_0_rgba(0,0,0,.25)] backdrop-blur compact:flex-wrap compact:gap-x-2 compact:gap-y-1 compact:rounded-3xl compact:px-3 compact:py-2">
       <div className="flex shrink-0 flex-col items-start gap-1.5 compact:min-w-0 compact:flex-1 compact:flex-row compact:flex-wrap compact:gap-1">
-        <span className="rounded-full border-2 border-ink bg-sun px-3 py-0.5 text-sm font-bold tracking-wider text-ink">
-          ROUND {round.number}/{room.settings.rounds}
+        <span className={`rounded-full border-2 border-ink px-3 py-0.5 text-sm font-bold tracking-wider text-ink ${round.hotSeat ? 'bg-bubble' : 'bg-sun'}`}>
+          {round.hotSeat && <span aria-hidden="true">{HOT_SEAT_INFO.emoji} </span>}{roundLabel(round, room.settings.rounds).toUpperCase()}
         </span>
+        {round.hotSeat ? (
+          <span className="rounded-full bg-white/12 px-3 py-0.5 text-sm font-semibold tracking-wider" title={HOT_SEAT_INFO.blurb}>ONE ANSWER</span>
+        ) : (
         <span className="rounded-full bg-white/12 px-3 py-0.5 text-sm font-semibold tracking-wider"
           title={ranking ? RANK_INFO.blurb : MODE_INFO[round.mode].blurb}>
           <span aria-hidden="true">{ranking ? RANK_INFO.emoji : MODE_CHIP[round.mode]} </span>{count}
           {!ranking && round.mode !== 'classic' && <span className="opacity-70"> · {MODE_INFO[round.mode].label}</span>}
         </span>
-        <StyleChip style={round.prompt.style} />
+        )}
+        {!round.hotSeat && <StyleChip style={round.prompt.style} />}
         {round.double && <DoubleChip />}
         {round.callIt && (
           <span title={CALL_IT_INFO.blurb} className="rounded-full border-2 border-sky/60 bg-sky/15 px-3 py-0.5 text-sm font-bold tracking-wider text-sky">

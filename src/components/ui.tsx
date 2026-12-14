@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { CATEGORY_EMOJI, CUSTOM_ANSWER_COUNTS, MODE_INFO, RANK, RANK_INFO, STYLE_INFO, type CustomAnswerCount, type Mode, type Prompt, type PickedBy, type PromptStyle, type PublicPlayer } from '../../shared/types';
+import { CATEGORY_EMOJI, CUSTOM_ANSWER_COUNTS, HOT_SEAT_CATEGORY, HOT_SEAT_INFO, MODE_INFO, RANK, RANK_INFO, STYLE_INFO, type CustomAnswerCount, type Mode, type Prompt, type PickedBy, type PromptStyle, type PublicPlayer, type RoundPublic } from '../../shared/types';
 import { Head } from './Head';
 import { isMuted, setMuted } from '../lib/sound';
 
@@ -43,6 +43,13 @@ export function ModeBadge({ mode, className = '' }: { mode: Mode; className?: st
 /** ⚡ Quick-fire / 🧠 Think-alike chip. Custom prompts have no style and show nothing. */
 /** The mode badge, or 🏆 Ranking on ranking rounds. */
 export function RoundBadge({ mode, prompt, className = '' }: { mode: Mode; prompt: Prompt; className?: string }) {
+  if (prompt.category === HOT_SEAT_CATEGORY) {
+    return (
+      <span className={`inline-flex items-center gap-1.5 rounded-full bg-bubble/30 px-3 py-1 font-semibold ${className}`}>
+        <span>{HOT_SEAT_INFO.emoji}</span>{HOT_SEAT_INFO.label}
+      </span>
+    );
+  }
   if (prompt.kind !== 'rank') return <ModeBadge mode={mode} className={className} />;
   return (
     <span className={`inline-flex items-center gap-1.5 rounded-full bg-sun/25 px-3 py-1 font-semibold ${className}`}>
@@ -60,6 +67,11 @@ export function StyleChip({ style, className = '' }: { style?: PromptStyle; clas
       <span aria-hidden="true">{info.emoji}</span>{info.label.toUpperCase()}
     </span>
   );
+}
+
+/** "Round 2/6", or "Hot seat 3/5" in a hot seat round. */
+export function roundLabel(round: RoundPublic, rounds: number): string {
+  return round.hotSeat ? `${HOT_SEAT_INFO.label} ${round.hotSeat.turn}/${round.hotSeat.of}` : `Round ${round.number}/${rounds}`;
 }
 
 /** "Ali's pick: Food & Drinks" chip on a round whose category came from a comeback pick. */

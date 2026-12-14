@@ -82,6 +82,8 @@ export const HOT_SEAT = {
   /** The hot-seat player, when at least half the guessers got them right. */
   seatBonus: 2,
 } as const;
+/** The category of hot seat prompts. */
+export const HOT_SEAT_CATEGORY = 'Hot seat';
 export const HOT_SEAT_INFO = {
   label: 'Hot seat',
   emoji: '🔥',

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { MAX_ANSWER_LENGTH, MODE_INFO, SCORING, type PowerPicks, type RoomState, type YouState } from '../../shared/types';
+import { HOT_SEAT, HOT_SEAT_INFO, MAX_ANSWER_LENGTH, MODE_INFO, SCORING, type PowerPicks, type RoomState, type YouState } from '../../shared/types';
 import { Head } from '../components/Head';
-import { DoubleChip, PickedChip, RoundBadge, PromptText, StyleChip, TimerBar } from '../components/ui';
+import { DoubleChip, PickedChip, RoundBadge, roundLabel, PromptText, StyleChip, TimerBar } from '../components/ui';
 import { useCountdown } from '../lib/useGame';
 import { emit } from '../lib/socket';
 import { haptic } from '../lib/haptics';
@@ -20,7 +20,9 @@ export default function PlayerAnswer({ room, you, offset, act }: { room: RoomSta
   const filled = draft.filter((a) => a.trim()).length;
   const [picks, setPicks] = useState<PowerPicks>(you.picks);
   const friends = room.players.filter((p) => p.id !== you.id);
-  const canBank = you.powersLeft.includes('banker');
+  const canBank = you.powersLeft.includes('banker') && !round.hotSeat;
+  const seat = round.hotSeat ? room.players.find((p) => p.id === round.hotSeat!.playerId) : undefined;
+  const inSeat = seat?.id === you.id;
 
   const choose = (next: PowerPicks) => {
     setPicks(next);
@@ -59,16 +61,28 @@ export default function PlayerAnswer({ room, you, offset, act }: { room: RoomSta
   return (
     <div className="flex flex-1 flex-col gap-4 pt-4">
       <div className="flex items-center justify-between text-sm">
-        <span className="opacity-70">Round {round.number}/{room.settings.rounds}</span>
+        <span className="opacity-70">{roundLabel(round, room.settings.rounds)}</span>
         <RoundBadge mode={round.mode} prompt={round.prompt} />
         <span className={`font-display text-xl font-bold ${seconds <= 10 ? 'text-bubble' : ''}`}>{seconds}s</span>
       </div>
       <TimerBar seconds={seconds} total={round.seconds} />
-      {(round.prompt.style || round.double || round.pickedBy) && (
+      {((round.prompt.style && !round.hotSeat) || round.double || round.pickedBy) && (
         <div className="-mb-2 flex flex-wrap justify-center gap-2">
-          <StyleChip style={round.prompt.style} />
+          {!round.hotSeat && <StyleChip style={round.prompt.style} />}
           {round.double && <DoubleChip />}
           <PickedChip pickedBy={round.pickedBy} players={room.players} />
+        </div>
+      )}
+      {seat && (
+        <div className={`anim-pop flex items-center gap-3 rounded-2xl px-3 py-2.5 ${inSeat ? 'bg-bubble/30 ring-2 ring-bubble' : 'bg-white/8'}`}>
+          <Head color={seat.color} face={seat.face} size={44} className={inSeat ? 'anim-bob' : ''} />
+          <div className="min-w-0 text-sm leading-snug">
+            {inSeat ? (
+              <><div className="text-lg font-bold">{HOT_SEAT_INFO.emoji} You’re in the hot seat!</div>Answer honestly: everyone else is guessing what you’ll put. +{HOT_SEAT.seatBonus} if at least half get it.</>
+            ) : (
+              <><div className="text-lg font-bold">{HOT_SEAT_INFO.emoji} {seat.name} is in the hot seat</div>Guess what {seat.name} will put: +{HOT_SEAT.guessBonus} if you match.</>
+            )}
+          </div>
         </div>
       )}
       <PromptText prompt={round.prompt} answerCount={n} />
@@ -109,7 +123,7 @@ export default function PlayerAnswer({ room, you, offset, act }: { room: RoomSta
                 aria-label={n === 1 ? `Your answer: ${round.prompt.text}` : `Answer ${i + 1} of ${n}: ${round.prompt.text}`}
                 enterKeyHint={i === n - 1 ? 'done' : 'next'}
                 autoComplete="off" autoCorrect="off" spellCheck={false}
-                placeholder={n === 1 ? 'Your answer' : `Answer ${i + 1}`}
+                placeholder={seat ? (inSeat ? 'Your honest answer' : `Your guess for ${seat.name}`) : n === 1 ? 'Your answer' : `Answer ${i + 1}`}
                 onChange={(e) => update(i, e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && i < n - 1) {
@@ -139,7 +153,7 @@ export default function PlayerAnswer({ room, you, offset, act }: { room: RoomSta
             Lock in {filled < n && filled > 0 ? `(${filled}/${n})` : ''} 🔒
           </button>
           <div className="text-center text-xs opacity-60">
-            {MODE_INFO[round.mode].blurb} Capitals, spaces, accents and punctuation don’t matter.
+            {round.hotSeat ? HOT_SEAT_INFO.blurb : MODE_INFO[round.mode].blurb} Capitals, spaces, accents and punctuation don’t matter.
           </div>
         </form>
       )}

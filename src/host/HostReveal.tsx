@@ -1,9 +1,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { CALL_IT_INFO, POWER_INFO, RANK, SCORING, VOTE_SECONDS, type AnswerGroup, type PowerPlay, type PublicPlayer, type RoomState } from '../../shared/types';
+import { CALL_IT_INFO, HOT_SEAT, HOT_SEAT_INFO, POWER_INFO, RANK, SCORING, VOTE_SECONDS, type AnswerGroup, type PowerPlay, type PublicPlayer, type RoomState } from '../../shared/types';
 import { normalizeAnswer } from '../../shared/scoring';
 import { parseRankAnswer } from '../../shared/ranking';
 import { Head } from '../components/Head';
-import { DoubleChip, PromptText, RoundBadge, TimerRing, prefersReducedMotion } from '../components/ui';
+import { DoubleChip, PromptText, RoundBadge, TimerRing, prefersReducedMotion, roundLabel } from '../components/ui';
 import { useCountdown } from '../lib/useGame';
 import { sfx } from '../lib/sound';
 import { Scene } from './answering/Scenes';
@@ -18,6 +18,9 @@ export default function HostReveal({ room, offset, act }: { room: RoomState; off
   const scored = room.phase === 'results';
   const ranking = round.prompt.kind === 'rank';
   const plays = round.powers;
+  const seatId = round.hotSeat?.playerId;
+  const seatName = seatId ? byId.get(seatId)?.name ?? 'them' : '';
+  const inPile = (g: AnswerGroup, id?: string) => !!id && g.members.some((m) => m.playerId === id);
   /** "playerId|groupId" for every banked answer, to tag its chip. */
   const banked = useMemo(() => {
     const set = new Set<string>();
@@ -122,7 +125,7 @@ export default function HostReveal({ room, offset, act }: { room: RoomState; off
       {/* Prompt recap */}
       {/* On phones: round and mode share a row, the prompt gets the full width below. */}
       <div className="flex items-center justify-between gap-4 compact:flex-wrap compact:gap-y-1">
-        <div className="text-xl opacity-80 compact:text-base">Round {round.number}/{room.settings.rounds}</div>
+        <div className="text-xl opacity-80 compact:text-base">{roundLabel(round, room.settings.rounds)}</div>
         <div className="min-w-0 flex-1 [&_div:nth-child(2)]:text-4xl compact:order-3 compact:basis-full compact:[&_div:nth-child(2)]:text-3xl">
           <PromptText prompt={round.prompt} answerCount={round.answerCount} />
         </div>
@@ -165,24 +168,24 @@ export default function HostReveal({ room, offset, act }: { room: RoomState; off
             <RankBoard groups={groups} count={round.answerCount} byId={byId} scored={scored} order={order} banked={banked} />
           ) : (<>
           <div className="flex flex-wrap content-start justify-center gap-6 pt-4">
-            {piles.map((g) => (
+            {(seatId ? [...piles].sort((a, b) => Number(inPile(b, seatId)) - Number(inPile(a, seatId))) : piles).map((g) => (
               <Pile key={g.id} group={g} byId={byId} scored={scored} order={order.get(g.id) ?? 0} banked={banked}
-                firstChip={chipIndexStart.get(g.id) ?? 0} mode={round.mode} partners={round.partners} />
+                firstChip={chipIndexStart.get(g.id) ?? 0} mode={round.mode} partners={round.partners} seatId={seatId} />
             ))}
           </div>
           {lone.length > 0 && (
             <div className="mt-5">
-              <div className="mb-2 text-center font-semibold uppercase tracking-widest opacity-50">Lone thinkers · 0 pts</div>
+              <div className="mb-2 text-center font-semibold uppercase tracking-widest opacity-50">{seatId ? 'No match · 0 pts' : 'Lone thinkers · 0 pts'}</div>
               <div className="flex flex-wrap justify-center gap-2">
                 {lone.map((g) => {
                   const m = g.members[0];
                   const p = byId.get(m.playerId);
                   return (
                     <div key={g.id} data-owner={m.playerId} data-order={order.get(g.id)}
-                      className="flex items-center gap-1.5 rounded-full bg-white/10 py-1 pl-1 pr-4 text-2xl">
+                      className={`flex items-center gap-1.5 rounded-full py-1 pl-1 pr-4 text-2xl ${m.playerId === seatId ? 'bg-bubble/30 ring-2 ring-bubble' : 'bg-white/10'}`}>
                       {p && <Head color={p.color} face={p.face} size={34} />}
                       {m.raw}
-                      <span className="text-base opacity-60">· {p?.name}</span>
+                      <span className="text-base opacity-60">· {m.playerId === seatId ? `${HOT_SEAT_INFO.emoji} ${p?.name}’s answer: nobody guessed it` : p?.name}</span>
                       {banked.has(`${m.playerId}|${g.id}`) && <BankTag />}
                     </div>
                   );
@@ -243,6 +246,23 @@ export default function HostReveal({ room, offset, act }: { room: RoomState; off
                 ))}
               </section>
             )}
+            {round.hotSeatResult && seatId && (() => {
+              const r = round.hotSeatResult;
+              const seat = byId.get(seatId);
+              return (
+                <section aria-label="Hot seat" className="mb-2 flex flex-col gap-1.5">
+                  <div className="text-xl font-bold">{HOT_SEAT_INFO.emoji} Hot seat</div>
+                  <div className="anim-pop flex items-center gap-2 rounded-2xl bg-bubble/25 px-2 py-1.5">
+                    {seat && <Head color={seat.color} face={seat.face} size={30} />}
+                    <div className="min-w-0 flex-1 leading-tight">
+                      <div className="break-words font-semibold">{r.answer === null ? `${seatName} didn’t answer` : `${r.correct.length} of ${r.guessers} got ${seatName}`}</div>
+                      <div className="text-xs opacity-75">{r.answer === null ? 'nobody scores' : r.seatPoints > 0 ? `at least half: +${r.seatPoints} for ${seatName}` : `needed ${r.needed} for the +${HOT_SEAT.seatBonus}`}</div>
+                    </div>
+                    <div className={`font-display text-xl font-bold ${r.seatPoints > 0 ? 'text-sun' : 'opacity-50'}`}>+{r.seatPoints}</div>
+                  </div>
+                </section>
+              );
+            })()}
             {!!round.calls?.length && (
               <section aria-label="Call it" className="mb-2 flex flex-col gap-1.5">
                 <div className="text-xl font-bold">{CALL_IT_INFO.emoji} Called it</div>
@@ -278,7 +298,9 @@ export default function HostReveal({ room, offset, act }: { room: RoomState; off
       {/* Footer controls */}
       <div className="flex items-center justify-between gap-4 compact:flex-col compact:items-stretch compact:gap-3">
         {scored ? (
-          <div className="text-lg opacity-75 compact:text-base">{ranking ? `Points: each spot scores 1 per player who put the same thing there · whole order the same: +${RANK.sameOrderBonus}${round.double ? ' (×2)' : ''}${plays.length ? ' · power-ups on the right' : ''}.` : <>Points: each answer scores 1 per player in its pile{round.mode === 'single' ? ' (×2 in Single Shot)' : ''}{round.mode === 'partner' ? ` · +${SCORING.partnerBonus} partner bonus` : ''}{room.settings.combos ? ' · 🔥 streaks and 🐝 hive mind add bonuses' : ''}{plays.length ? ' · power-ups on the right' : ''}.</>}</div>
+          <div className="text-lg opacity-75 compact:text-base">{seatId ? `${HOT_SEAT_INFO.emoji} +${HOT_SEAT.guessBonus} for every right guess · ${seatName} gets +${HOT_SEAT.seatBonus} if at least half of you got it.` : ranking ? `Points: each spot scores 1 per player who put the same thing there · whole order the same: +${RANK.sameOrderBonus}${round.double ? ' (×2)' : ''}${plays.length ? ' · power-ups on the right' : ''}.` : <>Points: each answer scores 1 per player in its pile{round.mode === 'single' ? ' (×2 in Single Shot)' : ''}{round.mode === 'partner' ? ` · +${SCORING.partnerBonus} partner bonus` : ''}{room.settings.combos ? ' · 🔥 streaks and 🐝 hive mind add bonuses' : ''}{plays.length ? ' · power-ups on the right' : ''}.</>}</div>
+        ) : seatId ? (
+          <div className="text-lg opacity-85 compact:text-base">{HOT_SEAT_INFO.emoji} Who knows {seatName} best? Same thing, different spelling? Tap <b className="text-sun">Object</b> on your phone.</div>
         ) : ranking ? (
           <div className="text-lg opacity-85 compact:text-base">🏆 Same thing in the same spot = a match. Who ranked it just like you?</div>
         ) : (
@@ -387,8 +409,9 @@ function outcome(play: PowerPlay, byId: Map<string, PublicPlayer>): string {
   return pts > 0 ? 'someone matched it' : 'nobody matched it';
 }
 
-function Pile({ group, byId, scored, order, firstChip, mode, partners, banked }: {
+function Pile({ group, byId, scored, order, firstChip, mode, partners, banked, seatId }: {
   banked: Set<string>;
+  seatId?: string;
   group: AnswerGroup;
   byId: Map<string, PublicPlayer>;
   scored: boolean;
@@ -399,14 +422,16 @@ function Pile({ group, byId, scored, order, firstChip, mode, partners, banked }:
 }) {
   const size = group.members.length;
   const merged = group.variants.length > 1;
+  const seat = seatId && group.members.some((m) => m.playerId === seatId) ? byId.get(seatId) : undefined;
   const partnerMatch = mode === 'partner' && partners.some((t) => t.filter((id) => group.members.some((m) => m.playerId === id)).length >= 2);
   return (
     <div data-pile-order={order} data-pile-first={firstChip}
-      className={`card relative flex min-w-[280px] max-w-[420px] flex-col gap-3 p-5 ${scored ? '' : ''}`}
+      className={`card relative flex min-w-[280px] max-w-[420px] flex-col gap-3 p-5 ${seat ? 'ring-[6px] ring-bubble' : ''}`}
       style={{ transform: `rotate(${((order * 7) % 5) - 2}deg)` }}>
       <div className="absolute -right-3 -top-3 grid h-16 w-16 place-items-center rounded-full border-[3px] border-ink bg-sun font-display text-2xl font-bold">
         ×{size}
       </div>
+      {seat && <div className="-mb-2 text-sm font-bold uppercase tracking-wider text-bubble">{HOT_SEAT_INFO.emoji} {seat.name}’s answer</div>}
       <div className="pr-10 font-display text-5xl font-bold leading-tight break-words">{group.label}</div>
       {merged && <div className="text-xs font-semibold uppercase tracking-wider text-grape">🤝 merged by vote</div>}
       <div className="flex flex-wrap gap-1.5">
@@ -417,7 +442,7 @@ function Pile({ group, byId, scored, order, firstChip, mode, partners, banked }:
             <div key={m.playerId} data-owner={m.playerId} data-order={order}
               className="flex items-center gap-1 rounded-full bg-ink/8 py-0.5 pl-0.5 pr-2.5 text-base font-semibold">
               {p && <Head color={p.color} face={p.face} size={30} />}
-              <span>{p?.name ?? '?'}</span>
+              <span>{p?.name ?? '?'}{m.playerId === seatId && <span aria-label=" (in the hot seat)"> {HOT_SEAT_INFO.emoji}</span>}</span>
               {showRaw && <span className="font-normal opacity-60">“{m.raw}”</span>}
               {banked.has(`${m.playerId}|${group.id}`) && <BankTag />}
             </div>
@@ -426,7 +451,7 @@ function Pile({ group, byId, scored, order, firstChip, mode, partners, banked }:
       </div>
       {scored && (
         <div className="anim-pop mt-1 rounded-xl bg-mint/40 px-2 py-1 text-center text-xl font-bold">
-          +{group.points} each{partnerMatch ? ` · 🤝 +${SCORING.partnerBonus} partners` : ''}
+          {seatId ? (seat ? `+${HOT_SEAT.guessBonus} per right guess` : 'wrong guess · 0 pts') : `+${group.points} each`}{partnerMatch ? ` · 🤝 +${SCORING.partnerBonus} partners` : ''}
         </div>
       )}
     </div>
