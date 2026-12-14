@@ -72,7 +72,8 @@ describe('question packs', () => {
   });
 
   it('does not repeat a question until its pack runs out', () => {
-    const rounds = deal(['football'], 20);
+    // Football has only 8 think-alike lists: 8 deals can't run out of any kind (so no repeats are allowed yet).
+    const rounds = deal(['football'], 8);
     const texts = rounds.map((r) => r.prompt.text);
     expect(new Set(texts).size).toBe(texts.length);
   });
