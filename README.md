@@ -106,6 +106,7 @@ npm run start:https  # same, over HTTPS
 - the answering screen shows each player as Thinking, Typing, Writing or Done, with the right caption
 - the answering screen draws a backdrop scene that never blocks the host controls
 - the TV goes in and out of fullscreen with the button and the F key
+- Call it, three hot seat rounds, a comeback pick and the Tonight tally in one game
 - the TV screen opened on a phone (portrait and landscape): nothing wider than the screen, the
   room code, prompt and every player fully visible, and the answers never squeezed into a strip
 
@@ -169,7 +170,10 @@ and set `PUBLIC_URL` to the deployed URL. Rooms live in memory, so run a single 
    - Each player can call 2 votes per round.
 5. **Score:** the host (or VIP) taps **Score it!**. Points appear over everyone's heads and the
    standings update.
-6. After the last round there's a podium with confetti. **Play again** keeps the same players.
+6. After the last round there's a podium with confetti. **Play again** keeps the same players, and
+   a **Tonight** tally keeps count of who has won how many games (on the final screen from the
+   second game, and in the lobby). Ties share the win. The tally lives as long as the room, so it
+   resets if the server restarts.
 
 ### Scoring
 
@@ -237,6 +241,41 @@ Tap a placed option to take it (and everything below it) back out.
 Only full rankings can earn the same-order bonus. Power-ups work as usual (💰 Banker banks one of
 your places, e.g. "#1 Reus"). There are no objections in ranking rounds: the options are fixed.
 Ranking rounds don't come up when the lobby's Questions setting is *Quick-fire only*.
+
+### 🔥 Hot seat
+
+Hot seat rounds are bonus rounds slotted in between the normal rounds (never after the last one).
+One player is in the seat and the prompt is about them ("Ali’s go-to takeaway"). They answer
+honestly; everyone else guesses what they put. One answer, 30 seconds.
+
+| Who | Points |
+|---|---|
+| A friend whose guess matches the seat's answer | **+2** |
+| The player in the seat, if at least half the guessers got it (with 3 players, 1 of 2) | **+2** |
+| Wrong guesses, even if they match each other | 0 |
+
+Set **Hot seat turns each** in the lobby: 1 by default, up to 3, or 0 to turn it off. The lobby shows
+the total ("6 rounds + 5 hot seats"). Everyone sits once before anyone sits again, and nobody sits
+twice in a row. Hot seat rounds have no power-ups, Call it, combos or double points, and objections
+work as usual (merge "KFC" and "Kentucky Fried Chicken"). A player who leaves loses their turn. The
+prompts are in `shared/prompts-hotseat.ts`; a few only come up when the Pakistan or Football pack
+is on.
+
+### 🔄 Comeback pick
+
+With **🔄 Comeback pick** on (the default), whoever is in last place picks the next round's category
+from 3 choices on their phone, while the TV shows them choosing. They have 15 seconds; then (or if
+the host taps **🎲 Pick one at random**) one is drawn at random. It's skipped before the first round,
+when everyone is level, when a custom prompt is waiting and before hot seat rounds. If several
+players are tied for last, one of them picks. The round shows whose pick it was.
+
+### 📣 Call it
+
+Off by default; switch on **📣 Call it** in the lobby. While answering (even after locking in),
+type what you think the **biggest pile** will be. If your guess lands in it, with the same spelling
+rules and merges as answers, it's worth **+2** (not doubled on the final round). If piles tie for
+biggest, any of them counts. Guesses stay secret until the round is scored. Not on ranking or hot
+seat rounds.
 
 ### Modes
 
@@ -326,12 +365,15 @@ and type 3 to 5 options for everyone to put in order.
 great-minds/
 ├─ server/
 │  ├─ index.ts        Express + Socket.IO: rooms, events, static hosting, LAN address discovery
-│  └─ room.ts         Authoritative game state machine (lobby → answering → review → results → final)
+│  └─ room.ts         Authoritative game state machine (lobby → [comeback pick →] answering → review → results → final)
 ├─ shared/            Used by both server and client
 │  ├─ types.ts        State shapes, modes, scoring constants
 │  ├─ scoring.ts      Normalization, pile grouping, merge (union-find), scoring, partner pairing
 │  ├─ suggest.ts      Near-miss detection (plural / typo / article / contains) for merge suggestions
 │  ├─ ranking.ts      Ranking rounds: storing places as piles, cleaning orders, the same-order bonus
+│  ├─ hotseat.ts      Hot seat: planning the game's rounds, hot seat scoring
+│  ├─ callit.ts       Call it: scoring guesses of the biggest pile
+│  ├─ prompts-hotseat.ts  "About you" prompts for hot seat rounds
 │  ├─ prompts.ts      Built-in deck: Everyday, Pakistan and Football packs, with ranking questions
 │  └─ prompts-classic.ts  The original deck (Classic pack)
 ├─ src/               React + Tailwind client
