@@ -6,9 +6,11 @@ import { scoreCombos } from '../shared/combos';
 import { computeAwards, newStats, recordRound, type GameStats } from '../shared/awards';
 import { scorePowers } from '../shared/powers';
 import { scoreCalls } from '../shared/callit';
+import { planGame, scoreHotSeat, type Step } from '../shared/hotseat';
+import { HOT_SEAT_PROMPTS, fillName } from '../shared/prompts-hotseat';
 import { cleanOptions, cleanRanking, rankAnswer, scoreSameOrders } from '../shared/ranking';
 import {
-  CUSTOM_ANSWER_COUNTS, DEFAULT_PACKS, RANK, COMEBACK, type SameOrder, type ComebackPick, type PickedBy, type CallResult,
+  CUSTOM_ANSWER_COUNTS, DEFAULT_PACKS, RANK, COMEBACK, type SameOrder, type ComebackPick, type PickedBy, type CallResult, HOT_SEAT, type HotSeatInfo, type HotSeatResult,
   COLORS, FACES, MAX_ANSWER_LENGTH, MAX_NAME_LENGTH, MAX_PLAYERS, MIN_PLAYERS, MODE_INFO, PACK_IDS, PACK_INFO,
   MAX_MERGE_PILES, OBJECTIONS_PER_ROUND, POWER_IDS, TYPING_WINDOW_MS, VOTE_SECONDS, roundSeconds,
   type PowerId, type PowerPicks, type PowerPlay,
@@ -80,6 +82,8 @@ interface Round {
   /** Whether "Call it" is open this round, and the scored guesses. */
   callIt: boolean;
   calls: CallResult[] | null;
+  hotSeat: HotSeatInfo | null;
+  hotSeatResult: HotSeatResult | null;
 }
 
 /** How many answers (or options to rank) this round takes. */
@@ -108,10 +112,13 @@ export class Room {
   lastActivity = Date.now();
 
   phase: Phase = 'lobby';
-  settings: Settings = { rounds: 6, answerSeconds: 60, mode: 'random', questions: 'mix', packs: [...DEFAULT_PACKS], combos: true, doubleFinal: true, powerUps: true, rankings: true, comeback: true, callIt: false };
+  settings: Settings = { rounds: 6, answerSeconds: 60, mode: 'random', questions: 'mix', packs: [...DEFAULT_PACKS], combos: true, doubleFinal: true, powerUps: true, rankings: true, comeback: true, callIt: false, hotSeat: 1 };
   private players = new Map<string, Player>(); // insertion order = join order
   private round: Round | null = null;
   private customQueue: Prompt[] = [];
+  /** The game's rounds in order (normal and hot seat), and where we are in it. */
+  private plan: Step[] = [];
+  private step = 0;
   private usedPromptIds = new Set<string>();
   /** Pair key -> rounds in a row that pair has shared an answer. */
   private pairStreaks: Record<string, number> = {};
@@ -270,6 +277,7 @@ export class Room {
     if (typeof patch.rankings === 'boolean') s.rankings = patch.rankings;
     if (typeof patch.comeback === 'boolean') s.comeback = patch.comeback;
     if (typeof patch.callIt === 'boolean') s.callIt = patch.callIt;
+    if (patch.hotSeat !== undefined) s.hotSeat = Math.max(0, Math.min(HOT_SEAT.maxTurns, Math.round(Number(patch.hotSeat)) || 0));
     if (Array.isArray(patch.packs)) {
       const packs = PACK_IDS.filter((id) => patch.packs!.includes(id));
       if (packs.length) s.packs = packs; // at least one pack stays on
@@ -313,7 +321,60 @@ export class Room {
     this.round = null;
     this.pairStreaks = {};
     this.stats = newStats();
-    this.startRound(1);
+    this.plan = planGame(this.settings.rounds, this.humans().map((p) => p.id), this.settings.hotSeat);
+    this.step = 0;
+    this.startStep();
+  }
+
+  /** Start the current step of the plan. Hot seat turns of players who have left are skipped. */
+  private startStep(pickedBy: PickedBy | null = null) {
+    let s = this.plan[this.step];
+    while (s.kind === 'hot' && !this.players.has(s.playerId) && this.step < this.plan.length - 1) s = this.plan[++this.step];
+    if (s.kind === 'hot' && !this.players.has(s.playerId)) {
+      this.phase = 'final'; // the very last step was a hot seat for someone who left
+      this.recordWin();
+      this.changed();
+      return;
+    }
+    if (s.kind === 'normal') this.startRound(s.number, pickedBy);
+    else this.startHotSeat(s);
+  }
+
+  private startHotSeat(s: Extract<Step, { kind: 'hot' }>) {
+    const seat = this.players.get(s.playerId)!;
+    const packs = this.settings.packs;
+    const deck = HOT_SEAT_PROMPTS.filter((p) => !p.pack || packs.includes(p.pack));
+    const fresh = deck.filter((p) => !this.usedPromptIds.has(p.id));
+    if (!fresh.length) for (const p of deck) this.usedPromptIds.delete(p.id);
+    const base = pick(fresh.length ? fresh : deck);
+    this.usedPromptIds.add(base.id);
+    this.resetForRound();
+    this.round = {
+      number: s.after, mode: 'single', prompt: { ...base, text: fillName(base.text, seat.name) },
+      seconds: HOT_SEAT.seconds, double: false,
+      deadline: Date.now() + HOT_SEAT.seconds * 1000,
+      partners: [], subs: [], merges: [], rejected: [], suggestions: [], groups: null, vote: null, lastVote: null,
+      points: null, bonus: null, combos: null, powers: [], sameOrders: null, pickedBy: null,
+      callIt: false, calls: null,
+      hotSeat: { playerId: s.playerId, turn: s.turn, of: s.of }, hotSeatResult: null,
+    };
+    this.phase = 'answering';
+    this.clearTimers();
+    this.answerTimer = setTimeout(() => this.endAnswering(), HOT_SEAT.seconds * 1000 + 400);
+    this.changed();
+  }
+
+  private resetForRound() {
+    this.comeback = null;
+    for (const p of this.players.values()) {
+      p.answers = [];
+      p.locked = p.isBot;
+      p.lastTypedAt = 0;
+      p.objectionsUsed = 0;
+      p.hasVoted = false;
+      p.picks = noPicks();
+      p.call = '';
+    }
   }
 
   /** Prompts that fit the lobby's packs and question mix (rankings aside), optionally from one category. */
@@ -401,16 +462,7 @@ export class Room {
 
   private startRound(number: number, pickedBy: PickedBy | null = null) {
     const { prompt, mode } = this.choosePromptAndMode(pickedBy?.category);
-    this.comeback = null;
-    for (const p of this.players.values()) {
-      p.answers = [];
-      p.locked = p.isBot;
-      p.lastTypedAt = 0;
-      p.objectionsUsed = 0;
-      p.hasVoted = false;
-      p.picks = noPicks();
-      p.call = '';
-    }
+    this.resetForRound();
     const seconds = roundSeconds(this.settings.answerSeconds, prompt.style, countFor({ mode, prompt }));
     this.round = {
       number, mode, prompt, seconds,
@@ -419,6 +471,7 @@ export class Room {
       partners: mode === 'partner' ? makePartners([...this.players.keys()]) : [],
       subs: [], merges: [], rejected: [], suggestions: [], groups: null, vote: null, lastVote: null, points: null, bonus: null, combos: null, powers: [], sameOrders: null, pickedBy,
       callIt: this.settings.callIt && prompt.kind !== 'rank', calls: null,
+      hotSeat: null, hotSeatResult: null,
     };
     this.phase = 'answering';
     this.clearTimers();
@@ -464,6 +517,7 @@ export class Room {
     const p = this.getPlayer(playerId);
     if (!this.settings.powerUps) throw new GameError('Power-ups are off in this game.');
     if (this.phase !== 'answering' || !this.round) throw new GameError('Power-ups can only be picked while answering.');
+    if (this.round.hotSeat) throw new GameError('Power-ups take a break in hot seat rounds.');
     const want = (input ?? {}) as Partial<PowerPicks>;
     const picks = noPicks();
     const chosen = [!!want.allIn, want.jinx != null, want.banker != null].filter(Boolean).length;
@@ -553,7 +607,8 @@ export class Room {
     const humanOrders = this.humans().map((p) => p.answers).filter((a) => a.length === count);
     for (const bot of this.players.values()) {
       if (!bot.isBot) continue;
-      bot.answers = ranking
+      const seatAnswer = round.hotSeat ? this.players.get(round.hotSeat.playerId)?.answers[0] : undefined;
+      bot.answers = seatAnswer && Math.random() < 0.5 ? [seatAnswer] : ranking
         ? humanOrders.length && Math.random() < 0.5 ? [...pick(humanOrders)] : shuffle(round.prompt.options!)
         : Array.from({ length: count }, () =>
           humanAnswers.length && Math.random() < 0.6 ? pick(humanAnswers) : pick(BOT_FILLER));
@@ -670,6 +725,11 @@ export class Room {
 
   private regroup(round: Round) {
     round.groups = buildGroups(round.subs, round.merges, round.mode, round.double ? 2 : 1);
+    if (round.hotSeat) {
+      // Only the seat's pile scores: +2 for each friend in it.
+      const seat = round.hotSeat.playerId;
+      round.groups = round.groups.map((g) => ({ ...g, points: g.members.some((m) => m.playerId === seat) && g.members.length > 1 ? HOT_SEAT.guessBonus : 0 }));
+    }
     round.suggestions = round.prompt.kind === 'rank' ? [] : suggestMerges(round.groups, round.rejected);
   }
 
@@ -678,6 +738,20 @@ export class Room {
     if (this.phase !== 'review' || !round?.groups) throw new GameError('Nothing to score yet.');
     if (round.vote) this.closeVote();
     const ids = [...this.players.keys()];
+    if (round.hotSeat) {
+      // Bonus round: only the hot seat scoring (no combos, power-ups or awards stats).
+      const { points, result } = scoreHotSeat(round.groups, round.hotSeat.playerId, ids);
+      round.hotSeatResult = result;
+      for (const [id, pts] of Object.entries(points)) {
+        const p = this.players.get(id);
+        if (p) p.score += pts;
+      }
+      round.points = points;
+      round.bonus = Object.fromEntries(ids.map((id) => [id, 0]));
+      this.phase = 'results';
+      this.changed();
+      return;
+    }
     const { points, bonus } = scoreRound(round.groups, ids, round.mode, round.partners);
     recordRound(this.stats, round.groups, ids);
     if (this.settings.combos) {
@@ -715,13 +789,16 @@ export class Room {
     if (this.phase === 'answering') return this.endAnswering();
     if (this.phase === 'review') return this.finishReview();
     if (this.phase !== 'results' || !this.round) throw new GameError('Nothing to advance.');
-    if (this.round.number >= this.settings.rounds) {
+    if (this.step >= this.plan.length - 1) {
       this.phase = 'final';
       this.recordWin();
       this.changed();
-    } else if (!this.openComeback(this.round.number + 1)) {
-      this.startRound(this.round.number + 1);
+      return;
     }
+    this.step++;
+    const s = this.plan[this.step];
+    // Comeback pick only before normal rounds.
+    if (s.kind === 'hot' || !this.openComeback(s.number)) this.startStep();
   }
 
   /**
@@ -778,7 +855,8 @@ export class Room {
 
   skipPrompt() {
     if (this.phase !== 'answering' || !this.round) throw new GameError('You can only skip while answering.');
-    this.startRound(this.round.number, this.round.pickedBy);
+    if (this.round.hotSeat) this.startStep();
+    else this.startRound(this.round.number, this.round.pickedBy);
   }
 
   backToLobby() {
@@ -822,6 +900,9 @@ export class Room {
       serverNow: Date.now(),
       awards: this.phase === 'final' ? computeAwards(this.stats, [...this.players.keys()]) : null,
       comeback: this.comeback,
+      hotSeatRounds: this.phase === 'lobby'
+        ? this.settings.hotSeat * this.humans().length
+        : this.plan.filter((s) => s.kind === 'hot').length,
       tonight: { games: this.tonight.games, wins: { ...this.tonight.wins } },
       round: round && {
         number: round.number,
@@ -857,6 +938,9 @@ export class Room {
         pickedBy: round.pickedBy,
         callIt: round.callIt,
         calls: round.calls,
+        hotSeat: round.hotSeat,
+        hotSeatResult: round.hotSeatResult,
+        last: this.step >= this.plan.length - 1,
       },
     };
   }

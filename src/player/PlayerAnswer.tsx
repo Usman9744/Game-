@@ -131,7 +131,7 @@ export default function PlayerAnswer({ room, you, offset, act }: { room: RoomSta
               )}
             </div>
           ))}
-          {you.powersLeft.length > 0 && (
+          {you.powersLeft.length > 0 && !round.hotSeat && (
             <PowerTray picks={picks} left={you.powersLeft} friends={friends} draft={draft} double={round.double} onChange={choose} />
           )}
           {round.callIt && <CallItBox initial={you.call} />}

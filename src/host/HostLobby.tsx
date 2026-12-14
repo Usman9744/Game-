@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
-import { CALL_IT, CALL_IT_INFO, MAX_PLAYERS, MIN_PLAYERS, MODE_INFO, PACK_IDS, PACK_INFO, STYLE_INFO, type Mode, type ModeSetting, type QuestionMix, type RoomState } from '../../shared/types';
+import { CALL_IT, CALL_IT_INFO, HOT_SEAT, HOT_SEAT_INFO, MAX_PLAYERS, MIN_PLAYERS, MODE_INFO, PACK_IDS, PACK_INFO, STYLE_INFO, type Mode, type ModeSetting, type QuestionMix, type RoomState } from '../../shared/types';
 import { Head } from '../components/Head';
 import { AnswerCountPicker, FullscreenButton, RankOptionsEditor, rankOptionsReady, type CustomPromptType, Logo, MuteButton } from '../components/ui';
 import { TonightTally } from '../components/Tonight';
@@ -201,6 +201,12 @@ export default function HostLobby({ room, act, joinUrl, joinBase, showToast }: P
           </div>
           <div className="flex flex-wrap gap-4 xl:flex-col">
             <Stepper label="Rounds" value={settings.rounds} min={1} max={20} onChange={(rounds) => act('settings:update', { rounds })} />
+            <div title={HOT_SEAT_INFO.blurb}>
+              <Stepper label="Hot seat turns each" value={settings.hotSeat} min={0} max={HOT_SEAT.maxTurns} onChange={(hotSeat) => act('settings:update', { hotSeat })} />
+              <div className="mt-1 text-xs opacity-60">
+                {settings.hotSeat === 0 ? `${HOT_SEAT_INFO.emoji} Off` : `${HOT_SEAT_INFO.emoji} ${settings.rounds} rounds + ${room.hotSeatRounds} hot seat${room.hotSeatRounds === 1 ? '' : 's'}`}
+              </div>
+            </div>
             <div>
               <div className="mb-2 font-semibold opacity-80">Answer timer</div>
               <div className="flex flex-wrap gap-1">

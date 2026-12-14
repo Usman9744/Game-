@@ -37,7 +37,7 @@ describe('Call it in a game', () => {
 
   function setup(settings: Partial<Settings> = {}) {
     room = new Room('TEST', () => {});
-    room.updateSettings({ mode: 'single', rounds: 2, rankings: false, combos: false, powerUps: false, comeback: false, doubleFinal: false, callIt: true, ...settings });
+    room.updateSettings({ mode: 'single', rounds: 2, rankings: false, hotSeat: 0, combos: false, powerUps: false, comeback: false, doubleFinal: false, callIt: true, ...settings });
     const id: Record<string, string> = {};
     for (const name of ['Ana', 'Bo', 'Cy']) id[name] = room.join({ name }, `s-${name}`).id;
     room.start();

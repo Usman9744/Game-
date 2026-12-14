@@ -113,7 +113,7 @@ export default function HostReveal({ room, offset, act }: { room: RoomState; off
   useEffect(() => { if (voteId) sfx.objection(); }, [voteId]);
 
   const standings = [...room.players].sort((a, b) => b.score - a.score);
-  const isLast = round.number >= room.settings.rounds;
+  const isLast = round.last;
 
   return (
     <div className="relative isolate flex h-full flex-col gap-3 px-6 pb-5 pt-3 compact:h-auto compact:px-3">

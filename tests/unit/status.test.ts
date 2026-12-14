@@ -19,7 +19,7 @@ describe('player status while answering', () => {
 
   it('goes idle → typing → written → locked, broadcasting only on changes', () => {
     const ids = ['Ana', 'Bo', 'Cy'].map((name) => room.join({ name }, `s-${name}`).id);
-    room.updateSettings({ rankings: false });
+    room.updateSettings({ rankings: false, hotSeat: 0 });
     room.start();
     const [ana] = ids;
     expect(status(ana)).toBe('idle');
@@ -43,7 +43,7 @@ describe('player status while answering', () => {
     const ana = room.join({ name: 'Ana' }, 's-a').id;
     room.join({ name: 'Bo' }, 's-b');
     room.addBot();
-    room.updateSettings({ rankings: false });
+    room.updateSettings({ rankings: false, hotSeat: 0 });
     room.start();
     room.setAnswers(ana, ['x']);
     room.setAnswers(ana, ['']);
@@ -54,7 +54,7 @@ describe('player status while answering', () => {
 
   it('a new round resets everyone to idle', () => {
     const ids = ['Ana', 'Bo', 'Cy'].map((name) => room.join({ name }, `s-${name}`).id);
-    room.updateSettings({ rankings: false });
+    room.updateSettings({ rankings: false, hotSeat: 0 });
     room.start();
     room.setAnswers(ids[0], ['x']);
     room.skipPrompt();

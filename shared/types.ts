@@ -70,6 +70,43 @@ export interface Settings {
   comeback: boolean;
   /** While answering, players can also guess what the biggest pile will be. */
   callIt: boolean;
+  /** Hot seat turns per player (0 = off). Hot seat rounds are bonus rounds between the normal ones. */
+  hotSeat: number;
+}
+
+export const HOT_SEAT = {
+  maxTurns: 3,
+  seconds: 30,
+  /** Each friend who guesses the hot-seat player's answer. */
+  guessBonus: 2,
+  /** The hot-seat player, when at least half the guessers got them right. */
+  seatBonus: 2,
+} as const;
+export const HOT_SEAT_INFO = {
+  label: 'Hot seat',
+  emoji: '🔥',
+  blurb: `One player answers about themselves, everyone else guesses what they put. +${HOT_SEAT.guessBonus} for a right guess; the player in the seat gets +${HOT_SEAT.seatBonus} if at least half of you get it.`,
+};
+/** A hot seat round: whose turn it is (turn `turn` of `of` this game). */
+export interface HotSeatInfo {
+  playerId: string;
+  turn: number;
+  of: number;
+}
+/** How a hot seat round went, once scored. */
+export interface HotSeatResult {
+  /** What the player in the seat wrote (null if they wrote nothing). */
+  answer: string | null;
+  /** Their pile, if they answered. */
+  pileId: string | null;
+  /** Friends who guessed it. */
+  correct: string[];
+  /** Friends who wrote a guess. */
+  guessers: number;
+  /** Right guesses needed for the seat bonus (half the guessers, rounded up). */
+  needed: number;
+  /** What the player in the seat earned. */
+  seatPoints: number;
 }
 
 export const CALL_IT = { bonus: 2 } as const;
@@ -322,6 +359,12 @@ export interface RoundPublic {
   callIt: boolean;
   /** "Call it" guesses, revealed once the round is scored (points included in pointsByPlayer). */
   calls: CallResult[] | null;
+  /** Hot seat rounds: whose turn it is. */
+  hotSeat: HotSeatInfo | null;
+  /** Hot seat rounds, once scored. */
+  hotSeatResult: HotSeatResult | null;
+  /** The last round of the game (hot seat rounds included). */
+  last: boolean;
 }
 
 /** Running tally across "Play again" while the room lives (resets if the server restarts). */
@@ -346,6 +389,8 @@ export interface RoomState {
   tonight: Tonight;
   /** Comeback pick in progress (phase "picking" only). */
   comeback: ComebackPick | null;
+  /** Hot seat rounds in this game (planned when it starts; in the lobby, what the settings would give). */
+  hotSeatRounds: number;
 }
 
 export interface YouState {

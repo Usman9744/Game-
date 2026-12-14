@@ -14,7 +14,7 @@ export default function PlayerResults({ room, you, act }: { room: RoomState; you
   const mine = (round.groups ?? []).filter((g) => g.members.some((m) => m.playerId === you.id));
   if (round.prompt.kind === 'rank') mine.sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }));
   const sameOrder = round.sameOrders?.find((s) => s.players.includes(you.id));
-  const isLast = round.number >= room.settings.rounds;
+  const isLast = round.last;
   const byId = new Map(room.players.map((p) => [p.id, p]));
   const myStreaks = (round.combos?.streaks ?? []).filter((s) => s.players.includes(you.id));
   const hive = round.combos?.hiveMind?.playerId === you.id ? round.combos.hiveMind : null;

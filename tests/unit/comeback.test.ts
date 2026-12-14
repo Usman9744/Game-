@@ -9,7 +9,7 @@ describe('comeback pick', () => {
 
   function setup(settings: Partial<Settings> = {}) {
     room = new Room('TEST', () => {});
-    room.updateSettings({ mode: 'single', rounds: 3, rankings: false, combos: false, powerUps: false, doubleFinal: false, ...settings });
+    room.updateSettings({ mode: 'single', rounds: 3, rankings: false, hotSeat: 0, combos: false, powerUps: false, doubleFinal: false, ...settings });
     const id: Record<string, string> = {};
     for (const name of ['Ana', 'Bo', 'Cy']) id[name] = room.join({ name }, `s-${name}`).id;
     room.start();

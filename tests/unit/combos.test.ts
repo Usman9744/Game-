@@ -59,7 +59,7 @@ describe('combos in a game', () => {
 
   function play(combos: boolean, rounds: Array<Record<string, string>>) {
     room = new Room('TEST', () => {});
-    room.updateSettings({ mode: 'single', rounds: rounds.length, combos, doubleFinal: false, rankings: false, comeback: false });
+    room.updateSettings({ mode: 'single', rounds: rounds.length, combos, doubleFinal: false, rankings: false, hotSeat: 0, comeback: false });
     const id: Record<string, string> = {};
     for (const name of ['Ana', 'Bo', 'Cy']) id[name] = room.join({ name }, `s-${name}`).id;
     room.start();

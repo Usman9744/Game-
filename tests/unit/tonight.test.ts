@@ -7,7 +7,7 @@ describe("tonight's tally (rematch history)", () => {
 
   function setup() {
     room = new Room('TEST', () => {});
-    room.updateSettings({ mode: 'single', rounds: 1, rankings: false, combos: false, powerUps: false });
+    room.updateSettings({ mode: 'single', rounds: 1, rankings: false, hotSeat: 0, combos: false, powerUps: false });
     const id: Record<string, string> = {};
     for (const name of ['Ana', 'Bo', 'Cy']) id[name] = room.join({ name }, `s-${name}`).id;
     return id;

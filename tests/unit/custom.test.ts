@@ -8,7 +8,7 @@ describe('custom prompts', () => {
 
   function setup(mode: ModeSetting, counts: unknown[]) {
     room = new Room('TEST', () => {});
-    room.updateSettings({ mode, rounds: counts.length });
+    room.updateSettings({ mode, rounds: counts.length, hotSeat: 0 });
     for (const name of ['Ana', 'Bo', 'Cy', 'Di']) room.join({ name }, `s-${name}`);
     counts.forEach((n, i) => room!.addCustomPrompt(`Custom prompt ${i}`, n, 'Ana'));
     room.start();

@@ -24,10 +24,11 @@ export async function joinPlayer(browser: Browser, code: string, name: string, c
 }
 
 /** Choose a mode in the lobby, start, and wait for the prompt. */
-export async function startGame(tv: Page, mode = 'Classic', { rankings = false, comeback = false } = {}) {
+export async function startGame(tv: Page, mode = 'Classic', { rankings = false, comeback = false, hotSeat = 0 } = {}) {
   await tv.getByRole('group', { name: 'Game mode' }).getByRole('button', { name: new RegExp(`^\\S*\\s*${mode}`) }).click();
   await setToggle(tv, /Ranking rounds/, rankings);
   await setToggle(tv, /Comeback pick/, comeback);
+  await setHotSeat(tv, hotSeat);
   await tv.getByRole('button', { name: /Start game/ }).click();
   await expect(tv.getByRole('progressbar', { name: /players locked in/ })).toBeVisible();
 }
@@ -51,4 +52,10 @@ export async function setToggle(tv: Page, name: RegExp, on: boolean) {
   const button = tv.getByRole('button', { name });
   if ((await button.getAttribute('aria-pressed')) !== String(on)) await button.click();
   await expect(button).toHaveAttribute('aria-pressed', String(on));
+}
+
+/** Set the lobby's hot seat turns per player (0 = off). */
+export async function setHotSeat(tv: Page, turns: number) {
+  for (let i = 0; i < 3; i++) await tv.getByRole('button', { name: 'Fewer hot seat turns each' }).click();
+  for (let i = 0; i < turns; i++) await tv.getByRole('button', { name: 'More hot seat turns each' }).click();
 }
