@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { MODE_INFO, STYLE_INFO, type Mode, type Prompt, type PromptStyle, type PublicPlayer } from '../../shared/types';
+import { CUSTOM_ANSWER_COUNTS, MODE_INFO, STYLE_INFO, type CustomAnswerCount, type Mode, type Prompt, type PromptStyle, type PublicPlayer } from '../../shared/types';
 import { Head } from './Head';
 import { isMuted, setMuted } from '../lib/sound';
 
@@ -73,6 +73,24 @@ export function PromptText({ prompt, answerCount, big }: { prompt: Prompt; answe
       {prompt.custom && (
         <div className={`mt-2 opacity-70 ${big ? 'text-xl' : 'text-xs'}`}>✏️ custom prompt by {prompt.author}</div>
       )}
+    </div>
+  );
+}
+
+/** 1 / 3 / 5 answers picker for custom prompts. */
+export function AnswerCountPicker({ value, onChange, className = '' }: {
+  value: CustomAnswerCount; onChange: (n: CustomAnswerCount) => void; className?: string;
+}) {
+  return (
+    <div className={`flex items-center gap-2 ${className}`} role="radiogroup" aria-label="Answers per player">
+      <span className="text-sm opacity-80">Answers:</span>
+      {CUSTOM_ANSWER_COUNTS.map((n) => (
+        <button key={n} type="button" role="radio" aria-checked={value === n} onClick={() => onChange(n)}
+          className={`min-w-11 rounded-full px-3 py-1 text-sm font-bold transition ${value === n ? 'bg-sun text-ink' : 'bg-white/10 hover:bg-white/20'}`}>
+          {n}
+        </button>
+      ))}
+      <span className="text-xs opacity-60">{value === 1 ? 'one shot, double points' : `name ${value}`}</span>
     </div>
   );
 }

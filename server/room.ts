@@ -6,6 +6,7 @@ import { scoreCombos } from '../shared/combos';
 import { computeAwards, newStats, recordRound, type GameStats } from '../shared/awards';
 import { scorePowers } from '../shared/powers';
 import {
+  CUSTOM_ANSWER_COUNTS,
   COLORS, FACES, MAX_ANSWER_LENGTH, MAX_NAME_LENGTH, MAX_PLAYERS, MIN_PLAYERS, MODE_INFO, PACK_IDS, PACK_INFO,
   MAX_MERGE_PILES, OBJECTIONS_PER_ROUND, POWER_IDS, TYPING_WINDOW_MS, VOTE_SECONDS, roundSeconds,
   type PowerId, type PowerPicks, type PowerPlay,
@@ -243,15 +244,17 @@ export class Room {
     this.changed();
   }
 
-  addCustomPrompt(text: string, kind: PromptKind, author: string) {
+  addCustomPrompt(text: string, answers: unknown, author: string) {
     const clean = cleanAnswer(String(text ?? ''), 90);
+    const count = CUSTOM_ANSWER_COUNTS.find((n) => n === Number(answers)) ?? 3;
     if (clean.length < 3) throw new GameError('That prompt is a bit short.');
     if (this.customQueue.length >= 50) throw new GameError('The custom prompt queue is full.');
     this.customQueue.push({
       id: `custom-${randomUUID().slice(0, 8)}`,
       text: clean,
       category: 'Custom',
-      kind: kind === 'one' ? 'one' : 'list',
+      kind: count === 1 ? 'one' : 'list',
+      answers: count,
       custom: true,
       author: cleanAnswer(author, MAX_NAME_LENGTH) || 'Host',
     });
@@ -317,6 +320,9 @@ export class Room {
       this.usedPromptIds.add(prompt.id);
     }
     if (prompt.kind === 'one') mode = 'single';
+    else if (prompt.answers && MODE_INFO[mode].answers !== prompt.answers) {
+      mode = prompt.answers === 5 ? 'rapid' : 'classic';
+    }
     return { prompt, mode };
   }
 

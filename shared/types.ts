@@ -148,7 +148,12 @@ export interface Prompt {
   pack?: PackId;
   custom?: boolean;
   author?: string;
+  /** Custom prompts can ask for 1, 3 or 5 answers; the round follows it. */
+  answers?: CustomAnswerCount;
 }
+
+export type CustomAnswerCount = 1 | 3 | 5;
+export const CUSTOM_ANSWER_COUNTS: CustomAnswerCount[] = [1, 3, 5];
 
 export interface GroupMember {
   playerId: string;
