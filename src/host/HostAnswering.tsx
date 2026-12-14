@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { MODE_INFO, type Mode, type RoomState } from '../../shared/types';
+import { MODE_INFO, RANK_INFO, type Mode, type RoomState } from '../../shared/types';
 import { Head } from '../components/Head';
 import { DoubleChip, StyleChip, TimerRing, prefersReducedMotion, useCompact } from '../components/ui';
 import { ProgressRing, RingArea, stillThinking } from './answering/ProgressRing';
@@ -77,7 +77,8 @@ function PromptBanner({ room, seconds }: { room: RoomState; seconds: number }) {
   const round = room.round!;
   const compact = useCompact();
   const one = round.answerCount === 1;
-  const count = one ? 'ONE ANSWER' : `${round.answerCount} ANSWERS`;
+  const ranking = round.prompt.kind === 'rank';
+  const count = ranking ? `RANK ${round.answerCount}` : one ? 'ONE ANSWER' : `${round.answerCount} ANSWERS`;
   // On phones: chips and timer share the top row, the prompt gets the full width below.
   return (
     <div key={round.prompt.id}
@@ -87,15 +88,22 @@ function PromptBanner({ room, seconds }: { room: RoomState; seconds: number }) {
           ROUND {round.number}/{room.settings.rounds}
         </span>
         <span className="rounded-full bg-white/12 px-3 py-0.5 text-sm font-semibold tracking-wider"
-          title={MODE_INFO[round.mode].blurb}>
-          <span aria-hidden="true">{MODE_CHIP[round.mode]} </span>{count}
-          {round.mode !== 'classic' && <span className="opacity-70"> · {MODE_INFO[round.mode].label}</span>}
+          title={ranking ? RANK_INFO.blurb : MODE_INFO[round.mode].blurb}>
+          <span aria-hidden="true">{ranking ? RANK_INFO.emoji : MODE_CHIP[round.mode]} </span>{count}
+          {!ranking && round.mode !== 'classic' && <span className="opacity-70"> · {MODE_INFO[round.mode].label}</span>}
         </span>
         <StyleChip style={round.prompt.style} />
         {round.double && <DoubleChip />}
       </div>
       <h1 className="min-w-0 flex-1 text-center font-display font-bold leading-tight compact:order-3 compact:basis-full" style={{ fontSize: 'clamp(1.5rem, 3.1vw, 3.25rem)' }}>
         {round.prompt.text}
+        {ranking && (
+          <span className="mt-2 flex flex-wrap justify-center gap-2 font-sans text-xl compact:text-base" aria-label="Options to rank">
+            {round.prompt.options!.map((o) => (
+              <span key={o} className="rounded-full border-2 border-white/25 bg-white/10 px-3 py-0.5 font-semibold">{o}</span>
+            ))}
+          </span>
+        )}
         {round.prompt.custom && <span className="mt-1 block text-base font-medium opacity-70">✏️ by {round.prompt.author}</span>}
       </h1>
       <TimerRing seconds={seconds} total={round.seconds} size={compact ? 60 : 92} />
