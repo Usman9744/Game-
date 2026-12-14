@@ -3,7 +3,8 @@
 export type Mode = 'classic' | 'single' | 'rapid' | 'partner';
 export type ModeSetting = Mode | 'random';
 export type Phase = 'lobby' | 'answering' | 'review' | 'results' | 'final';
-export type PromptKind = 'list' | 'one';
+/** list: name several things. one: a single answer. rank: put the given options in order. */
+export type PromptKind = 'list' | 'one' | 'rank';
 /** quick: obvious answers, shorter timer. think: guess what your friends will say. */
 export type PromptStyle = 'quick' | 'think';
 export type QuestionMix = 'mix' | PromptStyle;
@@ -59,6 +60,8 @@ export interface Settings {
   doubleFinal: boolean;
   /** Everyone starts with one of each power-up. */
   powerUps: boolean;
+  /** Mix ranking rounds (put the options in order) in with the other questions. */
+  rankings: boolean;
 }
 
 export type PowerId = 'allIn' | 'jinx' | 'banker';
@@ -150,6 +153,24 @@ export interface Prompt {
   author?: string;
   /** Custom prompts can ask for 1, 3 or 5 answers; the round follows it. */
   answers?: CustomAnswerCount;
+  /** Ranking prompts: the 3–5 things players put in order. */
+  options?: string[];
+}
+
+export const RANK = {
+  minOptions: 3,
+  maxOptions: 5,
+  maxOptionLength: 30,
+  /** Each player whose whole order is identical to at least one other player's gets this bonus. */
+  sameOrderBonus: 3,
+} as const;
+
+/** Players who put every option in exactly the same order. */
+export interface SameOrder {
+  players: string[];
+  order: string[];
+  /** Bonus each of them got (already included in pointsByPlayer). */
+  bonus: number;
 }
 
 export type CustomAnswerCount = 1 | 3 | 5;
@@ -231,6 +252,8 @@ export interface RoundPublic {
   combos: ComboResult | null;
   /** Power-ups played this round, revealed once answers close (points included in pointsByPlayer once scored). */
   powers: PowerPlay[];
+  /** Ranking rounds: groups of players with an identical order, once scored. */
+  sameOrders: SameOrder[] | null;
 }
 
 export interface RoomState {

@@ -5,8 +5,9 @@ import { suggestMerges } from '../shared/suggest';
 import { scoreCombos } from '../shared/combos';
 import { computeAwards, newStats, recordRound, type GameStats } from '../shared/awards';
 import { scorePowers } from '../shared/powers';
+import { cleanOptions, cleanRanking, rankAnswer, scoreSameOrders } from '../shared/ranking';
 import {
-  CUSTOM_ANSWER_COUNTS,
+  CUSTOM_ANSWER_COUNTS, RANK, type SameOrder,
   COLORS, FACES, MAX_ANSWER_LENGTH, MAX_NAME_LENGTH, MAX_PLAYERS, MIN_PLAYERS, MODE_INFO, PACK_IDS, PACK_INFO,
   MAX_MERGE_PILES, OBJECTIONS_PER_ROUND, POWER_IDS, TYPING_WINDOW_MS, VOTE_SECONDS, roundSeconds,
   type PowerId, type PowerPicks, type PowerPlay,
@@ -70,12 +71,28 @@ interface Round {
   combos: ComboResult | null;
   /** Power-ups played this round (filled when answers close). */
   powers: PowerPlay[];
+  /** Ranking rounds: players with identical orders (once scored). */
+  sameOrders: SameOrder[] | null;
 }
+
+/** How many answers (or options to rank) this round takes. */
+const countFor = (round: { mode: Mode; prompt: Prompt }) =>
+  round.prompt.kind === 'rank' ? round.prompt.options!.length : MODE_INFO[round.mode].answers;
+/** Chance that a round is a ranking round (when they're on and the packs have some left). */
+const RANK_CHANCE = 0.25;
 
 const BOT_NAMES = ['Robo Rita', 'Beep Bob', 'Chip', 'Gizmo', 'Sprocket', 'Widget', 'Pixel', 'Bolt'];
 const BOT_FILLER = ['banana', 'pizza', 'cheese', 'blue', 'music', 'coffee', 'cat', 'dog', 'sun', 'shoes', 'phone', 'chocolate', 'beach', 'sleep'];
 
 const pick = <T,>(arr: readonly T[]) => arr[Math.floor(Math.random() * arr.length)];
+const shuffle = <T,>(arr: readonly T[]) => {
+  const out = [...arr];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+};
 
 export class Room {
   readonly code: string;
@@ -84,7 +101,7 @@ export class Room {
   lastActivity = Date.now();
 
   phase: Phase = 'lobby';
-  settings: Settings = { rounds: 6, answerSeconds: 60, mode: 'random', questions: 'mix', packs: [...PACK_IDS], combos: true, doubleFinal: true, powerUps: true };
+  settings: Settings = { rounds: 6, answerSeconds: 60, mode: 'random', questions: 'mix', packs: [...PACK_IDS], combos: true, doubleFinal: true, powerUps: true, rankings: true };
   private players = new Map<string, Player>(); // insertion order = join order
   private round: Round | null = null;
   private customQueue: Prompt[] = [];
@@ -236,6 +253,7 @@ export class Room {
     if (typeof patch.combos === 'boolean') s.combos = patch.combos;
     if (typeof patch.doubleFinal === 'boolean') s.doubleFinal = patch.doubleFinal;
     if (typeof patch.powerUps === 'boolean') s.powerUps = patch.powerUps;
+    if (typeof patch.rankings === 'boolean') s.rankings = patch.rankings;
     if (Array.isArray(patch.packs)) {
       const packs = PACK_IDS.filter((id) => patch.packs!.includes(id));
       if (packs.length) s.packs = packs; // at least one pack stays on
@@ -244,20 +262,26 @@ export class Room {
     this.changed();
   }
 
-  addCustomPrompt(text: string, answers: unknown, author: string) {
+  /** A custom prompt: 1, 3 or 5 answers, or (with `options`) a ranking of 3–5 options. */
+  addCustomPrompt(text: string, answers: unknown, author: string, options?: unknown) {
     const clean = cleanAnswer(String(text ?? ''), 90);
     const count = CUSTOM_ANSWER_COUNTS.find((n) => n === Number(answers)) ?? 3;
     if (clean.length < 3) throw new GameError('That prompt is a bit short.');
     if (this.customQueue.length >= 50) throw new GameError('The custom prompt queue is full.');
-    this.customQueue.push({
+    const ranked = options === undefined ? null : cleanOptions(options);
+    if (options !== undefined && !ranked) {
+      throw new GameError(`A ranking needs ${RANK.minOptions} to ${RANK.maxOptions} different options.`);
+    }
+    const base = {
       id: `custom-${randomUUID().slice(0, 8)}`,
       text: clean,
       category: 'Custom',
-      kind: count === 1 ? 'one' : 'list',
-      answers: count,
       custom: true,
       author: cleanAnswer(author, MAX_NAME_LENGTH) || 'Host',
-    });
+    };
+    this.customQueue.push(ranked
+      ? { ...base, kind: 'rank', options: ranked }
+      : { ...base, kind: count === 1 ? 'one' : 'list', answers: count });
     this.changed();
   }
 
@@ -300,6 +324,15 @@ export class Room {
     if (mode === 'partner' && playerCount < 4) mode = 'classic';
 
     let prompt = this.customQueue.shift();
+    if (!prompt && this.settings.rankings && mix !== 'quick' && Math.random() < RANK_CHANCE) {
+      const ranks = BUILT_IN_PROMPTS.filter((p) => p.kind === 'rank' && this.settings.packs.includes(p.pack!));
+      const fresh = ranks.filter((p) => !this.usedPromptIds.has(p.id));
+      if (ranks.length) {
+        if (!fresh.length) for (const p of ranks) this.usedPromptIds.delete(p.id);
+        prompt = pick(fresh.length ? fresh : ranks);
+        this.usedPromptIds.add(prompt.id);
+      }
+    }
     if (!prompt) {
       // Pick a pack first (Everyday counts double), so small packs still come up often.
       const packs = this.settings.packs;
@@ -319,7 +352,8 @@ export class Room {
       prompt = pick(pool);
       this.usedPromptIds.add(prompt.id);
     }
-    if (prompt.kind === 'one') mode = 'single';
+    if (prompt.kind === 'rank') mode = 'classic';
+    else if (prompt.kind === 'one') mode = 'single';
     else if (prompt.answers && MODE_INFO[mode].answers !== prompt.answers) {
       mode = prompt.answers === 5 ? 'rapid' : 'classic';
     }
@@ -337,13 +371,13 @@ export class Room {
       p.hasVoted = false;
       p.picks = noPicks();
     }
-    const seconds = roundSeconds(this.settings.answerSeconds, prompt.style, MODE_INFO[mode].answers);
+    const seconds = roundSeconds(this.settings.answerSeconds, prompt.style, countFor({ mode, prompt }));
     this.round = {
       number, mode, prompt, seconds,
       double: this.settings.doubleFinal && this.settings.rounds > 1 && number === this.settings.rounds,
       deadline: Date.now() + seconds * 1000,
       partners: mode === 'partner' ? makePartners([...this.players.keys()]) : [],
-      subs: [], merges: [], rejected: [], suggestions: [], groups: null, vote: null, lastVote: null, points: null, bonus: null, combos: null, powers: [],
+      subs: [], merges: [], rejected: [], suggestions: [], groups: null, vote: null, lastVote: null, points: null, bonus: null, combos: null, powers: [], sameOrders: null,
     };
     this.phase = 'answering';
     this.clearTimers();
@@ -355,9 +389,11 @@ export class Room {
     const p = this.getPlayer(playerId);
     if (this.phase !== 'answering' || !this.round) return;
     if (p.locked) return;
-    const count = MODE_INFO[this.round.mode].answers;
+    const count = countFor(this.round);
     const list = Array.isArray(answers) ? answers : [];
-    const next = Array.from({ length: count }, (_, i) => cleanAnswer(String(list[i] ?? ''), MAX_ANSWER_LENGTH));
+    const next = this.round.prompt.kind === 'rank'
+      ? cleanRanking(list, this.round.prompt.options!)
+      : Array.from({ length: count }, (_, i) => cleanAnswer(String(list[i] ?? ''), MAX_ANSWER_LENGTH));
     if (next.join('\u0000') === p.answers.join('\u0000')) return;
     const before = this.statusOf(p);
     p.answers = next;
@@ -394,7 +430,7 @@ export class Room {
     if (want.banker != null) {
       if (p.powersUsed.has('banker')) throw new GameError('You already used Banker.');
       const i = Number(want.banker);
-      if (!Number.isInteger(i) || i < 0 || i >= MODE_INFO[this.round.mode].answers) throw new GameError('Pick an answer to bank.');
+      if (!Number.isInteger(i) || i < 0 || i >= countFor(this.round)) throw new GameError('Pick an answer to bank.');
       picks.banker = i;
     }
     p.picks = picks;
@@ -417,7 +453,8 @@ export class Room {
       };
       if (allIn) play('allIn');
       if (jinx) play('jinx', { targetId: jinx });
-      if (banker !== null) play('banker', p.answers[banker] ? { answer: p.answers[banker] } : {});
+      const banked = banker === null ? '' : p.answers[banker] ?? '';
+      if (banker !== null) play('banker', banked ? { answer: round.prompt.kind === 'rank' ? rankAnswer(banker, banked) : banked } : {});
     }
   }
 
@@ -434,7 +471,9 @@ export class Room {
       p.locked = false;
       this.setAnswers(playerId, answers);
     }
-    if (locked && !p.answers.some(Boolean)) throw new GameError('Write at least one answer first.');
+    if (locked && !p.answers.some(Boolean)) {
+      throw new GameError(this.round?.prompt.kind === 'rank' ? 'Pick your #1 first.' : 'Write at least one answer first.');
+    }
     p.locked = locked;
     this.changed();
     this.checkAllLocked();
@@ -454,19 +493,26 @@ export class Room {
     if (this.phase !== 'answering' || !this.round) return;
     const round = this.round;
     this.clearTimers();
-    const count = MODE_INFO[round.mode].answers;
+    const count = countFor(round);
+    const ranking = round.prompt.kind === 'rank';
 
     // Practice bots: copy some human answers (so matches happen) and fill the rest with noise.
     const humanAnswers = this.humans().flatMap((p) => p.answers.filter(Boolean));
+    const humanOrders = this.humans().map((p) => p.answers).filter((a) => a.length === count);
     for (const bot of this.players.values()) {
       if (!bot.isBot) continue;
-      bot.answers = Array.from({ length: count }, () =>
-        humanAnswers.length && Math.random() < 0.6 ? pick(humanAnswers) : pick(BOT_FILLER));
+      bot.answers = ranking
+        ? humanOrders.length && Math.random() < 0.5 ? [...pick(humanOrders)] : shuffle(round.prompt.options!)
+        : Array.from({ length: count }, () =>
+          humanAnswers.length && Math.random() < 0.6 ? pick(humanAnswers) : pick(BOT_FILLER));
     }
 
     round.subs = [...this.players.values()]
       .filter((p) => p.answers.some(Boolean))
-      .map((p) => ({ playerId: p.id, answers: p.answers.filter(Boolean) }));
+      .map((p) => ({
+        playerId: p.id,
+        answers: ranking ? p.answers.map((o, i) => rankAnswer(i, o)) : p.answers.filter(Boolean),
+      }));
     this.playPowers(round);
     this.regroup(round);
     round.deadline = null;
@@ -498,6 +544,7 @@ export class Room {
     const p = this.getPlayer(playerId);
     const round = this.round;
     if (this.phase !== 'review' || !round?.groups) throw new GameError('You can only object while reviewing answers.');
+    if (round.prompt.kind === 'rank') throw new GameError('Rankings can’t be merged: the options are fixed.');
     if (round.vote) throw new GameError('A vote is already happening.');
     if (p.objectionsUsed >= OBJECTIONS_PER_ROUND) throw new GameError('You are out of objections this round.');
     return round;
@@ -571,7 +618,7 @@ export class Room {
 
   private regroup(round: Round) {
     round.groups = buildGroups(round.subs, round.merges, round.mode, round.double ? 2 : 1);
-    round.suggestions = suggestMerges(round.groups, round.rejected);
+    round.suggestions = round.prompt.kind === 'rank' ? [] : suggestMerges(round.groups, round.rejected);
   }
 
   finishReview() {
@@ -588,6 +635,12 @@ export class Room {
       round.combos = result;
     } else {
       this.pairStreaks = {};
+    }
+    if (round.prompt.kind === 'rank') {
+      const rankings = [...this.players.values()].filter((p) => p.answers.length).map((p) => ({ playerId: p.id, order: p.answers }));
+      const same = scoreSameOrders(rankings, countFor(round), round.double ? 2 : 1);
+      round.sameOrders = same.sameOrders;
+      for (const [id, b] of Object.entries(same.bonusByPlayer)) if (id in points) points[id] += b;
     }
     round.powers = scorePowers(round.groups, round.powers);
     for (const play of round.powers) if (play.playerId in points) points[play.playerId] += play.points ?? 0;
@@ -659,7 +712,7 @@ export class Room {
       round: round && {
         number: round.number,
         mode: round.mode,
-        answerCount: MODE_INFO[round.mode].answers,
+        answerCount: countFor(round),
         prompt: round.prompt,
         deadline: round.deadline,
         seconds: round.seconds,
@@ -686,6 +739,7 @@ export class Room {
         bonusByPlayer: round.bonus,
         combos: round.combos,
         powers: round.powers,
+        sameOrders: round.sameOrders,
       },
     };
   }

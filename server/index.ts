@@ -226,8 +226,8 @@ io.on('connection', (socket) => {
   }, { control: true });
 
   // Anyone in the room
-  inRoom('prompt:add', (room, _s, { text, answers, kind, author }: { text: string; answers?: number; kind?: PromptKind; author?: string }) =>
-    room.addCustomPrompt(text, answers ?? (kind === 'one' ? 1 : 3), author ?? 'Host'));
+  inRoom('prompt:add', (room, _s, { text, answers, kind, author, options }: { text: string; answers?: number; kind?: PromptKind; author?: string; options?: string[] }) =>
+    room.addCustomPrompt(text, answers ?? (kind === 'one' ? 1 : 3), author ?? 'Host', options));
 
   // Players
   inRoom('answers:update', (room, _s, { answers }) => room.setAnswers(data.playerId ?? null, answers));
