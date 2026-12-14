@@ -44,7 +44,7 @@ describe('awards in a game', () => {
 
   it('appear only on the final screen and reset for the next game', () => {
     room = new Room('TEST', () => {});
-    room.updateSettings({ mode: 'single', rounds: 2 });
+    room.updateSettings({ mode: 'single', rounds: 2, rankings: false });
     const id: Record<string, string> = {};
     for (const name of ['Ana', 'Bo', 'Cy']) id[name] = room.join({ name }, `s-${name}`).id;
     room.start();

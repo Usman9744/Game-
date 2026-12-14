@@ -100,8 +100,7 @@ describe('ranking rounds in a game', () => {
     expect(() => room!.addCustomPrompt('Best', 3, 'Ana', ['A', 'B'])).toThrow(/3 to 5 different options/);
   });
 
-  // Unskipped once the deck has built-in ranking prompts (step G).
-  it.skip('built-in ranking rounds only come up when switched on', () => {
+  it('built-in ranking rounds only come up when switched on', () => {
     for (const rankings of [false, true]) {
       room = new Room('TEST', () => {});
       room.updateSettings({ mode: 'random', rounds: 20, rankings });

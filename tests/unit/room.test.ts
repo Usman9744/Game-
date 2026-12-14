@@ -4,7 +4,7 @@ import { Room } from '../../server/room';
 /** Drive a room through a round without sockets. */
 function setup(answers: Record<string, string[]>) {
   const room = new Room('TEST', () => {});
-  room.updateSettings({ mode: 'classic', rounds: 3 });
+  room.updateSettings({ mode: 'classic', rounds: 3, rankings: false });
   const ids: Record<string, string> = {};
   for (const name of Object.keys(answers)) ids[name] = room.join({ name }, `sock-${name}`).id;
   room.start();

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { Room } from '../../server/room';
 import { BUILT_IN_PROMPTS } from '../../shared/prompts';
-import { PACK_IDS, type PackId, type RoundPublic } from '../../shared/types';
+import { DEFAULT_PACKS, PACK_IDS, type PackId, type RoundPublic } from '../../shared/types';
 
 let room: Room | undefined;
 afterEach(() => room?.clearTimers());
@@ -38,13 +38,30 @@ describe('question packs', () => {
     }
   });
 
+  it('the old deck lives on as the Classic pack, off by default', () => {
+    const classic = BUILT_IN_PROMPTS.filter((p) => p.pack === 'classic');
+    expect(classic.length).toBe(231);
+    expect(DEFAULT_PACKS).not.toContain('classic');
+    expect(deal(['classic'], 100).every((r) => r.prompt.pack === 'classic')).toBe(true);
+    expect(deal([...DEFAULT_PACKS], 300).some((r) => r.prompt.pack === 'classic')).toBe(false);
+  });
+
+  it('the new packs have ranking questions with 3, 4 and 5 options', () => {
+    for (const pack of DEFAULT_PACKS) {
+      const ranks = BUILT_IN_PROMPTS.filter((p) => p.pack === pack && p.kind === 'rank');
+      expect(ranks.length, pack).toBeGreaterThanOrEqual(10);
+      expect(new Set(ranks.map((p) => p.options!.length)), pack).toEqual(new Set([3, 4, 5]));
+      for (const p of ranks) expect(new Set(p.options).size, p.text).toBe(p.options!.length);
+    }
+  });
+
   it('deals only from the packs that are switched on', () => {
     expect(deal(['pakistan']).every((r) => r.prompt.pack === 'pakistan')).toBe(true);
     expect(deal(['football', 'pakistan']).every((r) => r.prompt.pack !== 'everyday')).toBe(true);
   });
 
-  it('with every pack on, Everyday comes up about half the time and each new pack about a quarter', () => {
-    const rounds = deal([...PACK_IDS], 800);
+  it('with the default packs on, Everyday comes up about half the time and Pakistan and Football about a quarter each', () => {
+    const rounds = deal([...DEFAULT_PACKS], 800);
     const share = (id: PackId) => rounds.filter((r) => r.prompt.pack === id).length / rounds.length;
     expect(share('everyday')).toBeGreaterThan(0.4);
     expect(share('everyday')).toBeLessThan(0.6);
@@ -62,8 +79,9 @@ describe('question packs', () => {
 
   it('always keeps at least one pack on and ignores unknown packs', () => {
     room = new Room('TEST', () => {});
+    expect(room.publicState().settings.packs).toEqual(DEFAULT_PACKS);
     room.updateSettings({ packs: [] });
-    expect(room.publicState().settings.packs).toEqual(PACK_IDS);
+    expect(room.publicState().settings.packs).toEqual(DEFAULT_PACKS);
     room.updateSettings({ packs: ['football', 'nope' as PackId] });
     expect(room.publicState().settings.packs).toEqual(['football']);
   });

@@ -116,7 +116,7 @@ export default function HostLobby({ room, act, joinUrl, joinBase, showToast }: P
         <div className="panel grid gap-5 p-5 xl:grid-cols-[1fr_auto]">
           <div>
             <div className="mb-2 font-semibold opacity-80">Game mode</div>
-            <div className="grid grid-cols-2 gap-2 md:grid-cols-5">
+            <div className="grid grid-cols-2 gap-2 md:grid-cols-5" role="group" aria-label="Game mode">
               {MODE_OPTIONS.map((m) => (
                 <button
                   key={m.value}

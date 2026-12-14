@@ -24,8 +24,9 @@ export async function joinPlayer(browser: Browser, code: string, name: string, c
 }
 
 /** Choose a mode in the lobby, start, and wait for the prompt. */
-export async function startGame(tv: Page, mode = 'Classic') {
-  await tv.getByRole('button', { name: new RegExp(`^\\S*\\s*${mode}`) }).click();
+export async function startGame(tv: Page, mode = 'Classic', { rankings = false } = {}) {
+  await tv.getByRole('group', { name: 'Game mode' }).getByRole('button', { name: new RegExp(`^\\S*\\s*${mode}`) }).click();
+  await setToggle(tv, /Ranking rounds/, rankings);
   await tv.getByRole('button', { name: /Start game/ }).click();
   await expect(tv.getByRole('progressbar', { name: /players locked in/ })).toBeVisible();
 }
@@ -42,4 +43,11 @@ export async function answer(phone: Page, answers: string[]) {
 /** Text of every pile on the TV, e.g. ["pizza ×3", ...]. */
 export async function tvPiles(tv: Page) {
   return tv.locator('[data-pile-order]').allInnerTexts();
+}
+
+/** Switch a lobby toggle button (aria-pressed) on or off. */
+export async function setToggle(tv: Page, name: RegExp, on: boolean) {
+  const button = tv.getByRole('button', { name });
+  if ((await button.getAttribute('aria-pressed')) !== String(on)) await button.click();
+  await expect(button).toHaveAttribute('aria-pressed', String(on));
 }

@@ -7,7 +7,7 @@ import { computeAwards, newStats, recordRound, type GameStats } from '../shared/
 import { scorePowers } from '../shared/powers';
 import { cleanOptions, cleanRanking, rankAnswer, scoreSameOrders } from '../shared/ranking';
 import {
-  CUSTOM_ANSWER_COUNTS, RANK, type SameOrder,
+  CUSTOM_ANSWER_COUNTS, DEFAULT_PACKS, RANK, type SameOrder,
   COLORS, FACES, MAX_ANSWER_LENGTH, MAX_NAME_LENGTH, MAX_PLAYERS, MIN_PLAYERS, MODE_INFO, PACK_IDS, PACK_INFO,
   MAX_MERGE_PILES, OBJECTIONS_PER_ROUND, POWER_IDS, TYPING_WINDOW_MS, VOTE_SECONDS, roundSeconds,
   type PowerId, type PowerPicks, type PowerPlay,
@@ -101,7 +101,7 @@ export class Room {
   lastActivity = Date.now();
 
   phase: Phase = 'lobby';
-  settings: Settings = { rounds: 6, answerSeconds: 60, mode: 'random', questions: 'mix', packs: [...PACK_IDS], combos: true, doubleFinal: true, powerUps: true, rankings: true };
+  settings: Settings = { rounds: 6, answerSeconds: 60, mode: 'random', questions: 'mix', packs: [...DEFAULT_PACKS], combos: true, doubleFinal: true, powerUps: true, rankings: true };
   private players = new Map<string, Player>(); // insertion order = join order
   private round: Round | null = null;
   private customQueue: Prompt[] = [];

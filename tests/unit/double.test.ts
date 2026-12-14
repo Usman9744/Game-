@@ -8,7 +8,7 @@ afterEach(() => room?.clearTimers());
 /** Play every round with Ana and Bo matching ("tea") and Cy alone; return each round's points for Ana. */
 function play(settings: Parameters<Room['updateSettings']>[0]) {
   room = new Room('TEST', () => {});
-  room.updateSettings({ mode: 'classic', combos: false, ...settings });
+  room.updateSettings({ mode: 'classic', combos: false, rankings: false, ...settings });
   const id: Record<string, string> = {};
   for (const name of ['Ana', 'Bo', 'Cy']) id[name] = room.join({ name }, `s-${name}`).id;
   room.start();

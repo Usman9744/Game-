@@ -41,7 +41,7 @@ describe('power-ups in a game', () => {
 
   function setup(settings = {}) {
     room = new Room('TEST', () => {});
-    room.updateSettings({ mode: 'classic', rounds: 3, combos: false, doubleFinal: false, ...settings });
+    room.updateSettings({ mode: 'classic', rounds: 3, combos: false, doubleFinal: false, rankings: false, ...settings });
     const id: Record<string, string> = {};
     for (const name of ['Ana', 'Bo', 'Cy']) id[name] = room.join({ name }, `s-${name}`).id;
     room.start();

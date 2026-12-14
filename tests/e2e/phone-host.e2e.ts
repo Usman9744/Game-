@@ -1,5 +1,5 @@
 import { devices, expect, test, type Page } from '@playwright/test';
-import { joinPlayer } from './helpers';
+import { joinPlayer, setToggle } from './helpers';
 
 /** The TV page opened on a phone must fit the screen width and keep everything readable. */
 async function noSidewaysScroll(page: Page) {
@@ -30,7 +30,8 @@ for (const device of ['iPhone 14', 'iPhone 14 landscape'] as const) {
     await fullyInside(tv, await tv.getByText(code, { exact: true }).first().boundingBox(), 'room code');
     await fullyInside(tv, await tv.getByRole('button', { name: /Start game/ }).boundingBox(), 'start button');
 
-    await tv.getByRole('button', { name: /^\S*\s*Classic/ }).click();
+    await tv.getByRole('group', { name: 'Game mode' }).getByRole('button', { name: /^\S*\s*Classic/ }).click();
+    await setToggle(tv, /Ranking rounds/, false);
     await tv.getByRole('button', { name: /Start game/ }).click();
 
     // Answering: the prompt isn't squeezed behind the timer, every player fits, the room code is visible.

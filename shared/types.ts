@@ -8,13 +8,16 @@ export type PromptKind = 'list' | 'one' | 'rank';
 /** quick: obvious answers, shorter timer. think: guess what your friends will say. */
 export type PromptStyle = 'quick' | 'think';
 export type QuestionMix = 'mix' | PromptStyle;
-export type PackId = 'everyday' | 'pakistan' | 'football';
+export type PackId = 'everyday' | 'pakistan' | 'football' | 'classic';
 export const PACK_INFO: Record<PackId, { label: string; emoji: string; blurb: string; weight: number }> = {
   everyday: { label: 'Everyday', emoji: '🌍', blurb: 'Food, films, habits, travel, hypotheticals and more', weight: 2 },
   pakistan: { label: 'Pakistan', emoji: '🏏', blurb: 'Desi food, cricket, shaadis, aunties and load shedding', weight: 1 },
   football: { label: 'Football', emoji: '⚽', blurb: 'Clubs, legends, the GOAT debate and five-a-side', weight: 1 },
+  classic: { label: 'Classic', emoji: '📼', blurb: 'The original question deck, from before the refresh', weight: 2 },
 };
 export const PACK_IDS = Object.keys(PACK_INFO) as PackId[];
+/** Packs that are on in a new room (Classic is opt-in). */
+export const DEFAULT_PACKS: PackId[] = ['everyday', 'pakistan', 'football'];
 export const STYLE_INFO: Record<PromptStyle, { label: string; emoji: string; blurb: string }> = {
   quick: { label: 'Quick-fire', emoji: '⏱️', blurb: 'Obvious answers, short timer. Don’t think, just type!' },
   think: { label: 'Think-alike', emoji: '🤔', blurb: 'No right answer: guess what your friends will say.' },

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { Room } from '../../server/room';
-import { BUILT_IN_PROMPTS, THINK_ALIKE } from '../../shared/prompts';
+import { BUILT_IN_PROMPTS } from '../../shared/prompts';
+import { THINK_ALIKE } from '../../shared/prompts-classic';
 import { roundSeconds, type ModeSetting, type QuestionMix, type RoundPublic } from '../../shared/types';
 
 let room: Room | undefined;
@@ -23,7 +24,7 @@ function deal(mode: ModeSetting, questions: QuestionMix, count = 200, players = 
 describe('question styles', () => {
   it('every think-alike name is a real prompt, and every built-in prompt has a style', () => {
     const lists = new Set(BUILT_IN_PROMPTS.filter((p) => p.kind === 'list').map((p) => p.text));
-    for (const text of THINK_ALIKE) expect(lists.has(text), text).toBe(true);
+    for (const text of THINK_ALIKE) expect(lists.has(text), text).toBe(true); // Classic pack
     for (const p of BUILT_IN_PROMPTS) expect(p.style, p.text).toMatch(/^(quick|think)$/);
     for (const p of BUILT_IN_PROMPTS.filter((q) => q.kind === 'one')) expect(p.style, p.text).toBe('think');
     const quick = BUILT_IN_PROMPTS.filter((p) => p.style === 'quick').length;
@@ -47,6 +48,7 @@ describe('question styles', () => {
       if (r.prompt.style === 'quick') expect(['classic', 'rapid'], r.prompt.text).toContain(r.mode);
       else expect(['classic', 'single'], r.prompt.text).toContain(r.mode); // partner needs 4+ players
       if (r.prompt.kind === 'one') expect(r.mode).toBe('single');
+      if (r.prompt.kind === 'rank') expect(r.answerCount).toBe(r.prompt.options!.length);
       expect(r.seconds).toBe(roundSeconds(60, r.prompt.style, r.answerCount));
     }
     const share = rounds.filter((r) => r.prompt.style === 'quick').length / rounds.length;
@@ -59,7 +61,9 @@ describe('question styles', () => {
     expect(deal('random', 'quick').every((r) => r.prompt.style === 'quick')).toBe(true);
     expect(deal('random', 'think').every((r) => r.prompt.style === 'think')).toBe(true);
     expect(deal('classic', 'quick').every((r) => r.prompt.style === 'quick' && r.mode === 'classic')).toBe(true);
-    expect(deal('rapid', 'think').every((r) => r.prompt.style === 'think' && r.mode === 'rapid')).toBe(true);
+    // Ranking rounds are think-alike and always play as a ranking, whatever the mode.
+    expect(deal('rapid', 'think').every((r) => r.prompt.style === 'think' && (r.mode === 'rapid' || r.prompt.kind === 'rank'))).toBe(true);
+    expect(deal('random', 'quick').some((r) => r.prompt.kind === 'rank')).toBe(false);
   });
 
   it('a chosen round type still works with every question setting', () => {
