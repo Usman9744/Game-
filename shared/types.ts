@@ -165,6 +165,12 @@ export const RANK = {
   sameOrderBonus: 3,
 } as const;
 
+export const RANK_INFO = {
+  label: 'Ranking',
+  emoji: '🏆',
+  blurb: `Put them in order. Score for every spot you share with someone, +${RANK.sameOrderBonus} if your whole order matches someone’s.`,
+};
+
 /** Players who put every option in exactly the same order. */
 export interface SameOrder {
   players: string[];

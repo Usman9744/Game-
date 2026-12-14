@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { CUSTOM_ANSWER_COUNTS, MODE_INFO, STYLE_INFO, type CustomAnswerCount, type Mode, type Prompt, type PromptStyle, type PublicPlayer } from '../../shared/types';
+import { CUSTOM_ANSWER_COUNTS, MODE_INFO, RANK_INFO, STYLE_INFO, type CustomAnswerCount, type Mode, type Prompt, type PromptStyle, type PublicPlayer } from '../../shared/types';
 import { Head } from './Head';
 import { isMuted, setMuted } from '../lib/sound';
 
@@ -41,6 +41,16 @@ export function ModeBadge({ mode, className = '' }: { mode: Mode; className?: st
 
 /** "NAME 3" + the prompt text. */
 /** ⚡ Quick-fire / 🧠 Think-alike chip. Custom prompts have no style and show nothing. */
+/** The mode badge, or 🏆 Ranking on ranking rounds. */
+export function RoundBadge({ mode, prompt, className = '' }: { mode: Mode; prompt: Prompt; className?: string }) {
+  if (prompt.kind !== 'rank') return <ModeBadge mode={mode} className={className} />;
+  return (
+    <span className={`inline-flex items-center gap-1.5 rounded-full bg-sun/25 px-3 py-1 font-semibold ${className}`}>
+      <span>{RANK_INFO.emoji}</span>{RANK_INFO.label}
+    </span>
+  );
+}
+
 export function StyleChip({ style, className = '' }: { style?: PromptStyle; className?: string }) {
   if (!style) return null;
   const info = STYLE_INFO[style];
@@ -63,7 +73,7 @@ export function DoubleChip({ className = '' }: { className?: string }) {
 }
 
 export function PromptText({ prompt, answerCount, big }: { prompt: Prompt; answerCount: number; big?: boolean }) {
-  const lead = prompt.kind === 'one' ? 'One answer' : `Name ${answerCount}`;
+  const lead = prompt.kind === 'one' ? 'One answer' : prompt.kind === 'rank' ? `Rank these ${answerCount}` : `Name ${answerCount}`;
   return (
     <div className="text-center">
       <div className={`font-bold uppercase tracking-[0.2em] text-bubble ${big ? 'text-2xl md:text-3xl' : 'text-sm'}`}>{lead}</div>

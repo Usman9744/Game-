@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { MAX_ANSWER_LENGTH, MODE_INFO, SCORING, type PowerPicks, type RoomState, type YouState } from '../../shared/types';
 import { Head } from '../components/Head';
-import { DoubleChip, ModeBadge, PromptText, StyleChip, TimerBar } from '../components/ui';
+import { DoubleChip, RoundBadge, PromptText, StyleChip, TimerBar } from '../components/ui';
 import { useCountdown } from '../lib/useGame';
 import { emit } from '../lib/socket';
 import { haptic } from '../lib/haptics';
@@ -59,7 +59,7 @@ export default function PlayerAnswer({ room, you, offset, act }: { room: RoomSta
     <div className="flex flex-1 flex-col gap-4 pt-4">
       <div className="flex items-center justify-between text-sm">
         <span className="opacity-70">Round {round.number}/{room.settings.rounds}</span>
-        <ModeBadge mode={round.mode} />
+        <RoundBadge mode={round.mode} prompt={round.prompt} />
         <span className={`font-display text-xl font-bold ${seconds <= 10 ? 'text-bubble' : ''}`}>{seconds}s</span>
       </div>
       <TimerBar seconds={seconds} total={round.seconds} />

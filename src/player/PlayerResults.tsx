@@ -12,6 +12,8 @@ export default function PlayerResults({ room, you, act }: { room: RoomState; you
   const me = ranked.find((p) => p.id === you.id);
   const rank = me ? ranked.findIndex((p) => p.score === me.score) + 1 : 0;
   const mine = (round.groups ?? []).filter((g) => g.members.some((m) => m.playerId === you.id));
+  if (round.prompt.kind === 'rank') mine.sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }));
+  const sameOrder = round.sameOrders?.find((s) => s.players.includes(you.id));
   const isLast = round.number >= room.settings.rounds;
   const byId = new Map(room.players.map((p) => [p.id, p]));
   const myStreaks = (round.combos?.streaks ?? []).filter((s) => s.players.includes(you.id));
@@ -51,6 +53,15 @@ export default function PlayerResults({ room, you, act }: { room: RoomState; you
           <div className="flex items-center justify-between rounded-2xl bg-grape/30 px-4 py-2.5">
             <div className="font-semibold">🤝 Partner bonus</div>
             <div className="font-display text-2xl font-bold">+{bonus}</div>
+          </div>
+        )}
+        {sameOrder && (
+          <div className="anim-pop flex items-center justify-between rounded-2xl bg-sun/20 px-4 py-2.5">
+            <div className="min-w-0">
+              <div className="truncate font-semibold">🏆 Same order as {sameOrder.players.filter((id) => id !== you.id).map((id) => byId.get(id)?.name ?? 'someone').join(', ')}</div>
+              <div className="text-xs opacity-70">your whole ranking matched</div>
+            </div>
+            <div className="font-display text-2xl font-bold">+{sameOrder.bonus}</div>
           </div>
         )}
         {myStreaks.map((s) => {

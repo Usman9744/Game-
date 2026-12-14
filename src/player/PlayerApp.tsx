@@ -8,6 +8,7 @@ import { AnswerCountPicker, Announcer, ConnectionBanner, Logo, ModeBadge, useToa
 import { useKeepAwake } from '../lib/wakeLock';
 import { shareOrCopy } from '../lib/clipboard';
 import PlayerAnswer from './PlayerAnswer';
+import PlayerRank from './PlayerRank';
 import PlayerReview from './PlayerReview';
 import PlayerResults from './PlayerResults';
 
@@ -110,7 +111,9 @@ export default function PlayerApp({ initialCode }: { initialCode: string }) {
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col px-4 pb-8">
         {room.phase === 'lobby' && <PlayerLobby room={room} you={you} act={act} />}
         {room.phase === 'answering' && room.round && (
-          <PlayerAnswer key={`${room.round.number}-${room.round.prompt.id}`} room={room} you={you} offset={offset} act={act} />
+          room.round.prompt.kind === 'rank'
+            ? <PlayerRank key={`${room.round.number}-${room.round.prompt.id}`} room={room} you={you} offset={offset} act={act} />
+            : <PlayerAnswer key={`${room.round.number}-${room.round.prompt.id}`} room={room} you={you} offset={offset} act={act} />
         )}
         {room.phase === 'review' && <PlayerReview room={room} you={you} offset={offset} act={act} />}
         {room.phase === 'results' && <PlayerResults room={room} you={you} act={act} />}
@@ -333,7 +336,7 @@ function announce(room: RoomState, you: YouState): string {
     case 'lobby':
       return `In the lobby with ${room.players.length} players.`;
     case 'answering':
-      return r ? `Round ${r.number} of ${room.settings.rounds}. ${r.prompt.kind === 'one' ? 'One answer' : `Name ${r.answerCount}`}: ${r.prompt.text}.` : '';
+      return r ? `Round ${r.number} of ${room.settings.rounds}. ${r.prompt.kind === 'one' ? 'One answer' : r.prompt.kind === 'rank' ? `Rank ${r.answerCount}` : `Name ${r.answerCount}`}: ${r.prompt.text}.` : '';
     case 'review':
       if (r?.vote) return `Objection vote: ${r.vote.kind === 'split' ? 'split' : 'merge'} ${r.vote.labels.join(' and ')}?`;
       return 'Answers revealed. Review the piles.';

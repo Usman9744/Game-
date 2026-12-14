@@ -19,7 +19,8 @@ export default function PlayerReview({ room, you, offset, act }: { room: RoomSta
   const me = room.players.find((p) => p.id === you.id);
   const [picking, setPicking] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);
-  const canObject = you.objectionsLeft > 0;
+  const ranking = round.prompt.kind === 'rank';
+  const canObject = you.objectionsLeft > 0 && !ranking;
 
   // If the piles change (e.g. a merge passed), drop selections that no longer exist.
   useEffect(() => {
@@ -46,7 +47,8 @@ export default function PlayerReview({ room, you, offset, act }: { room: RoomSta
 
   if (round.vote) return <VoteScreen room={room} you={you} offset={offset} act={act} />;
 
-  const mine = groups.filter((g) => g.members.some((m) => m.playerId === you.id));
+  const byRank = (a: AnswerGroup, b: AnswerGroup) => a.label.localeCompare(b.label, undefined, { numeric: true });
+  const mine = groups.filter((g) => g.members.some((m) => m.playerId === you.id)).sort(ranking ? byRank : () => 0);
   const others = groups.filter((g) => !g.members.some((m) => m.playerId === you.id));
 
   const toggle = (id: string) => {
@@ -90,7 +92,9 @@ export default function PlayerReview({ room, you, offset, act }: { room: RoomSta
       ) : (
         <div className="text-center">
           <h2 className="font-display text-2xl font-bold">How did you do?</h2>
-          <div className="text-sm opacity-75">Piles of 2+ players score. Spot a near-miss? Object!</div>
+          <div className="text-sm opacity-75">
+            {ranking ? 'Each spot you share with someone scores. Same whole order? Bonus!' : 'Piles of 2+ players score. Spot a near-miss? Object!'}
+          </div>
         </div>
       )}
 
@@ -122,9 +126,11 @@ export default function PlayerReview({ room, you, offset, act }: { room: RoomSta
 
       {!picking && (
         <div className="sticky bottom-3 mt-auto flex flex-col gap-2">
-          <button className="btn btn-sun py-4 text-xl" disabled={!canObject || groups.length < 2} onClick={() => setPicking(true)}>
-            ⚖️ Object! <span className="text-sm font-normal">({you.objectionsLeft} left)</span>
-          </button>
+          {!ranking && (
+            <button className="btn btn-sun py-4 text-xl" disabled={!canObject || groups.length < 2} onClick={() => setPicking(true)}>
+              ⚖️ Object! <span className="text-sm font-normal">({you.objectionsLeft} left)</span>
+            </button>
+          )}
           {me?.isVip && <button className="btn btn-pink" onClick={() => act('game:next')}>👑 Score the round →</button>}
         </div>
       )}
