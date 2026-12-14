@@ -173,6 +173,14 @@ export default function HostLobby({ room, act, joinUrl, joinBase, showToast }: P
                 <span className="font-semibold">Power-ups</span>
                 <span aria-hidden="true" className={`grid h-5 w-5 place-items-center rounded-full text-xs font-bold ${settings.powerUps ? 'bg-bubble text-ink' : 'bg-white/15'}`}>{settings.powerUps ? '✓' : ''}</span>
               </button>
+              <button title="Between rounds, whoever is in last place picks the next round's category from 3 choices (15 seconds, or one is drawn at random)."
+                onClick={() => act('settings:update', { comeback: !settings.comeback })}
+                aria-pressed={settings.comeback}
+                className={`flex items-center gap-2 rounded-2xl border-[3px] px-3 py-1.5 transition ${settings.comeback ? 'border-bubble bg-bubble/15' : 'border-white/10 bg-white/5 opacity-70 hover:bg-white/10'}`}>
+                <span className="text-xl" aria-hidden="true">🔄</span>
+                <span className="font-semibold">Comeback pick</span>
+                <span aria-hidden="true" className={`grid h-5 w-5 place-items-center rounded-full text-xs font-bold ${settings.comeback ? 'bg-bubble text-ink' : 'bg-white/15'}`}>{settings.comeback ? '✓' : ''}</span>
+              </button>
               <button title="About 1 round in 4 is a ranking: put 3–5 options in order. Every spot you share with someone scores, and the exact same order earns a bonus."
                 onClick={() => act('settings:update', { rankings: !settings.rankings })}
                 aria-pressed={settings.rankings}

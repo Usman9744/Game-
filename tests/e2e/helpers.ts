@@ -24,9 +24,10 @@ export async function joinPlayer(browser: Browser, code: string, name: string, c
 }
 
 /** Choose a mode in the lobby, start, and wait for the prompt. */
-export async function startGame(tv: Page, mode = 'Classic', { rankings = false } = {}) {
+export async function startGame(tv: Page, mode = 'Classic', { rankings = false, comeback = false } = {}) {
   await tv.getByRole('group', { name: 'Game mode' }).getByRole('button', { name: new RegExp(`^\\S*\\s*${mode}`) }).click();
   await setToggle(tv, /Ranking rounds/, rankings);
+  await setToggle(tv, /Comeback pick/, comeback);
   await tv.getByRole('button', { name: /Start game/ }).click();
   await expect(tv.getByRole('progressbar', { name: /players locked in/ })).toBeVisible();
 }

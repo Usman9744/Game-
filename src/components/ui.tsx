@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { CUSTOM_ANSWER_COUNTS, MODE_INFO, RANK, RANK_INFO, STYLE_INFO, type CustomAnswerCount, type Mode, type Prompt, type PromptStyle, type PublicPlayer } from '../../shared/types';
+import { CATEGORY_EMOJI, CUSTOM_ANSWER_COUNTS, MODE_INFO, RANK, RANK_INFO, STYLE_INFO, type CustomAnswerCount, type Mode, type Prompt, type PickedBy, type PromptStyle, type PublicPlayer } from '../../shared/types';
 import { Head } from './Head';
 import { isMuted, setMuted } from '../lib/sound';
 
@@ -58,6 +58,19 @@ export function StyleChip({ style, className = '' }: { style?: PromptStyle; clas
     <span title={info.blurb}
       className={`inline-flex items-center gap-1 rounded-full border-2 px-3 py-0.5 text-sm font-bold tracking-wider ${style === 'quick' ? 'border-sky/60 bg-sky/20 text-sky' : 'border-grape/60 bg-grape/25 text-[#d9c2ff]'} ${className}`}>
       <span aria-hidden="true">{info.emoji}</span>{info.label.toUpperCase()}
+    </span>
+  );
+}
+
+/** "Ali's pick: Food & Drinks" chip on a round whose category came from a comeback pick. */
+export function PickedChip({ pickedBy, players, className = '' }: { pickedBy: PickedBy | null; players: PublicPlayer[]; className?: string }) {
+  if (!pickedBy) return null;
+  const who = players.find((p) => p.id === pickedBy.playerId)?.name ?? 'Last place';
+  return (
+    <span title={pickedBy.random ? `Time ran out, so ${who}’s category was drawn at random` : `${who} was last, so they chose the category`}
+      className={`inline-flex items-center gap-1 rounded-full border-2 border-mint/60 bg-mint/15 px-3 py-0.5 text-sm font-bold text-mint ${className}`}>
+      <span aria-hidden="true">{CATEGORY_EMOJI[pickedBy.category] ?? '🔄'}</span>
+      {pickedBy.random ? `Random pick for ${who}` : `${who}’s pick`}: {pickedBy.category}
     </span>
   );
 }

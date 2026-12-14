@@ -7,6 +7,7 @@ import { Announcer, ConnectionBanner, FullscreenButton, Logo, MuteButton, toggle
 import { useKeepAwake } from '../lib/wakeLock';
 import HostLobby from './HostLobby';
 import HostAnswering from './HostAnswering';
+import HostPicking from './HostPicking';
 import HostReveal from './HostReveal';
 import HostFinal from './HostFinal';
 
@@ -113,7 +114,9 @@ export default function HostApp({ code }: { code?: string }) {
         room.phase === 'lobby' ? `Room ${room.code.split('').join(' ')}. ${room.players.length} players joined.`
         : room.phase === 'answering' && room.round ? `Round ${room.round.number}: ${room.round.prompt.text}. ${room.round.lockedCount} of ${room.round.activeCount} locked in.`
         : room.phase === 'review' ? (room.round?.vote ? `Objection vote: ${room.round.vote.labels.join(' and ')}` : 'Answers revealed.')
-        : room.phase === 'results' ? 'Round scored.' : 'Game over.'
+        : room.phase === 'results' ? 'Round scored.'
+        : room.phase === 'picking' ? `Comeback pick: ${room.players.find((p) => p.id === room.comeback?.playerId)?.name ?? 'last place'} is choosing the next category.`
+        : 'Game over.'
       } />
       {room.phase !== 'lobby' && (
         <header className="flex items-center justify-between gap-4 px-6 pt-4 compact:flex-wrap compact:gap-x-2 compact:gap-y-2 compact:px-3 compact:pt-3">
@@ -132,6 +135,7 @@ export default function HostApp({ code }: { code?: string }) {
       )}
       <main className="relative min-h-0 flex-1">
         {room.phase === 'lobby' && <HostLobby room={room} act={act} joinUrl={joinUrl} joinBase={joinBase} showToast={showToast} />}
+        {room.phase === 'picking' && room.comeback && <HostPicking room={room} offset={offset} act={act} />}
         {room.phase === 'answering' && <HostAnswering room={room} offset={offset} act={act} />}
         {(room.phase === 'review' || room.phase === 'results') && <HostReveal room={room} offset={offset} act={act} />}
         {room.phase === 'final' && <HostFinal room={room} act={act} />}

@@ -2,7 +2,8 @@
 
 export type Mode = 'classic' | 'single' | 'rapid' | 'partner';
 export type ModeSetting = Mode | 'random';
-export type Phase = 'lobby' | 'answering' | 'review' | 'results' | 'final';
+/** picking: between rounds, the player in last place chooses the next category (comeback pick). */
+export type Phase = 'lobby' | 'picking' | 'answering' | 'review' | 'results' | 'final';
 /** list: name several things. one: a single answer. rank: put the given options in order. */
 export type PromptKind = 'list' | 'one' | 'rank';
 /** quick: obvious answers, shorter timer. think: guess what your friends will say. */
@@ -65,6 +66,40 @@ export interface Settings {
   powerUps: boolean;
   /** Mix ranking rounds (put the options in order) in with the other questions. */
   rankings: boolean;
+  /** Between rounds, whoever is last picks the next round's category. */
+  comeback: boolean;
+}
+
+export const COMEBACK = { choices: 3, seconds: 15 } as const;
+/** Emoji for each built-in prompt category (comeback pick buttons). */
+export const CATEGORY_EMOJI: Record<string, string> = {
+  'Food & Drinks': '🍔',
+  'Movies & Pop Culture': '🎬',
+  'Everyday Habits': '🪥',
+  Travel: '✈️',
+  Hypotheticals: '🤔',
+  'Around the House': '🏠',
+  'Work & School': '💼',
+  'Animals & Nature': '🐾',
+  'Party & Social': '🎉',
+  'Name a Colour / Number / Word': '🔤',
+  Pakistan: '🇵🇰',
+  Football: '⚽',
+};
+/** The comeback pick in progress (phase "picking"). */
+export interface ComebackPick {
+  playerId: string;
+  choices: string[];
+  deadline: number;
+  /** The round about to be played. */
+  roundNumber: number;
+}
+/** Who chose this round's category (comeback pick), if anyone. */
+export interface PickedBy {
+  playerId: string;
+  category: string;
+  /** True when time ran out (or the host skipped) and the category was drawn at random. */
+  random: boolean;
 }
 
 export type PowerId = 'allIn' | 'jinx' | 'banker';
@@ -263,6 +298,8 @@ export interface RoundPublic {
   powers: PowerPlay[];
   /** Ranking rounds: groups of players with an identical order, once scored. */
   sameOrders: SameOrder[] | null;
+  /** Comeback pick: who chose this round's category. */
+  pickedBy: PickedBy | null;
 }
 
 /** Running tally across "Play again" while the room lives (resets if the server restarts). */
@@ -285,6 +322,8 @@ export interface RoomState {
   /** End-of-game titles, on the final screen only. */
   awards: Award[] | null;
   tonight: Tonight;
+  /** Comeback pick in progress (phase "picking" only). */
+  comeback: ComebackPick | null;
 }
 
 export interface YouState {

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { MODE_INFO, RANK_INFO, type Mode, type RoomState } from '../../shared/types';
 import { Head } from '../components/Head';
-import { DoubleChip, StyleChip, TimerRing, prefersReducedMotion, useCompact } from '../components/ui';
+import { DoubleChip, PickedChip, StyleChip, TimerRing, prefersReducedMotion, useCompact } from '../components/ui';
 import { ProgressRing, RingArea, stillThinking } from './answering/ProgressRing';
 import { PlayerBar } from './answering/PlayerBar';
 import { Scene } from './answering/Scenes';
@@ -105,6 +105,7 @@ function PromptBanner({ room, seconds }: { room: RoomState; seconds: number }) {
           </span>
         )}
         {round.prompt.custom && <span className="mt-1 block text-base font-medium opacity-70">✏️ by {round.prompt.author}</span>}
+        {round.pickedBy && <span className="mt-2 block font-sans"><PickedChip pickedBy={round.pickedBy} players={room.players} className="!text-lg" /></span>}
       </h1>
       <TimerRing seconds={seconds} total={round.seconds} size={compact ? 60 : 92} />
     </div>

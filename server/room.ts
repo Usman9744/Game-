@@ -7,7 +7,7 @@ import { computeAwards, newStats, recordRound, type GameStats } from '../shared/
 import { scorePowers } from '../shared/powers';
 import { cleanOptions, cleanRanking, rankAnswer, scoreSameOrders } from '../shared/ranking';
 import {
-  CUSTOM_ANSWER_COUNTS, DEFAULT_PACKS, RANK, type SameOrder,
+  CUSTOM_ANSWER_COUNTS, DEFAULT_PACKS, RANK, COMEBACK, type SameOrder, type ComebackPick, type PickedBy,
   COLORS, FACES, MAX_ANSWER_LENGTH, MAX_NAME_LENGTH, MAX_PLAYERS, MIN_PLAYERS, MODE_INFO, PACK_IDS, PACK_INFO,
   MAX_MERGE_PILES, OBJECTIONS_PER_ROUND, POWER_IDS, TYPING_WINDOW_MS, VOTE_SECONDS, roundSeconds,
   type PowerId, type PowerPicks, type PowerPlay,
@@ -73,6 +73,7 @@ interface Round {
   powers: PowerPlay[];
   /** Ranking rounds: players with identical orders (once scored). */
   sameOrders: SameOrder[] | null;
+  pickedBy: PickedBy | null;
 }
 
 /** How many answers (or options to rank) this round takes. */
@@ -101,7 +102,7 @@ export class Room {
   lastActivity = Date.now();
 
   phase: Phase = 'lobby';
-  settings: Settings = { rounds: 6, answerSeconds: 60, mode: 'random', questions: 'mix', packs: [...DEFAULT_PACKS], combos: true, doubleFinal: true, powerUps: true, rankings: true };
+  settings: Settings = { rounds: 6, answerSeconds: 60, mode: 'random', questions: 'mix', packs: [...DEFAULT_PACKS], combos: true, doubleFinal: true, powerUps: true, rankings: true, comeback: true };
   private players = new Map<string, Player>(); // insertion order = join order
   private round: Round | null = null;
   private customQueue: Prompt[] = [];
@@ -112,7 +113,9 @@ export class Room {
   private stats: GameStats = newStats();
   /** Wins across "Play again" for as long as the room lives. */
   private tonight: Tonight = { games: 0, wins: {} };
+  private comeback: ComebackPick | null = null;
   private answerTimer: NodeJS.Timeout | null = null;
+  private pickTimer: NodeJS.Timeout | null = null;
   private voteTimer: NodeJS.Timeout | null = null;
   private typingTimers = new Map<string, NodeJS.Timeout>();
 
@@ -232,7 +235,8 @@ export class Room {
       this.round.partners = this.round.partners.map((t) => t.filter((x) => x !== id)).filter((t) => t.length);
       this.round.vote?.eligibleIds.delete(id);
     }
-    this.changed();
+    if (this.comeback?.playerId === id) this.autoPick();
+    else this.changed();
     this.checkAllLocked();
     this.maybeCloseVote();
     return [...p.socketIds];
@@ -257,6 +261,7 @@ export class Room {
     if (typeof patch.doubleFinal === 'boolean') s.doubleFinal = patch.doubleFinal;
     if (typeof patch.powerUps === 'boolean') s.powerUps = patch.powerUps;
     if (typeof patch.rankings === 'boolean') s.rankings = patch.rankings;
+    if (typeof patch.comeback === 'boolean') s.comeback = patch.comeback;
     if (Array.isArray(patch.packs)) {
       const packs = PACK_IDS.filter((id) => patch.packs!.includes(id));
       if (packs.length) s.packs = packs; // at least one pack stays on
@@ -303,7 +308,14 @@ export class Room {
     this.startRound(1);
   }
 
-  private choosePromptAndMode(): { prompt: Prompt; mode: Mode } {
+  /** Prompts that fit the lobby's packs and question mix (rankings aside), optionally from one category. */
+  private dealable(category?: string) {
+    const { packs, questions } = this.settings;
+    return BUILT_IN_PROMPTS.filter((p) => p.kind !== 'rank' && packs.includes(p.pack!)
+      && (questions === 'mix' || p.style === questions) && (!category || p.category === category));
+  }
+
+  private choosePromptAndMode(category?: string): { prompt: Prompt; mode: Mode } {
     const playerCount = this.players.size;
     const mix = this.settings.questions;
     let mode: Mode;
@@ -326,8 +338,23 @@ export class Room {
     }
     if (mode === 'partner' && playerCount < 4) mode = 'classic';
 
-    let prompt = this.customQueue.shift();
-    if (!prompt && this.settings.rankings && mix !== 'quick' && Math.random() < RANK_CHANCE) {
+    let prompt = category ? undefined : this.customQueue.shift();
+    if (!prompt && category) {
+      // Comeback pick: anything from the chosen category, preferring the kind of question rolled above.
+      const inCategory = this.dealable(category);
+      const fresh = inCategory.filter((p) => !this.usedPromptIds.has(p.id));
+      if (!fresh.length) for (const p of inCategory) this.usedPromptIds.delete(p.id);
+      const pool = fresh.length ? fresh : inCategory;
+      const sameKind = pool.filter((p) => p.kind === kind && (!style || p.style === style));
+      if (pool.length) {
+        prompt = pick(sameKind.length ? sameKind : pool);
+        this.usedPromptIds.add(prompt.id);
+        if (this.settings.mode === 'random' && prompt.kind === 'list' && mode === 'single') {
+          mode = prompt.style === 'quick' ? pick<Mode>(['classic', 'rapid']) : 'classic';
+        }
+      }
+    }
+    if (!prompt && !category && this.settings.rankings && mix !== 'quick' && Math.random() < RANK_CHANCE) {
       const ranks = BUILT_IN_PROMPTS.filter((p) => p.kind === 'rank' && this.settings.packs.includes(p.pack!));
       const fresh = ranks.filter((p) => !this.usedPromptIds.has(p.id));
       if (ranks.length) {
@@ -364,8 +391,9 @@ export class Room {
   }
 
 
-  private startRound(number: number) {
-    const { prompt, mode } = this.choosePromptAndMode();
+  private startRound(number: number, pickedBy: PickedBy | null = null) {
+    const { prompt, mode } = this.choosePromptAndMode(pickedBy?.category);
+    this.comeback = null;
     for (const p of this.players.values()) {
       p.answers = [];
       p.locked = p.isBot;
@@ -380,7 +408,7 @@ export class Room {
       double: this.settings.doubleFinal && this.settings.rounds > 1 && number === this.settings.rounds,
       deadline: Date.now() + seconds * 1000,
       partners: mode === 'partner' ? makePartners([...this.players.keys()]) : [],
-      subs: [], merges: [], rejected: [], suggestions: [], groups: null, vote: null, lastVote: null, points: null, bonus: null, combos: null, powers: [], sameOrders: null,
+      subs: [], merges: [], rejected: [], suggestions: [], groups: null, vote: null, lastVote: null, points: null, bonus: null, combos: null, powers: [], sameOrders: null, pickedBy,
     };
     this.phase = 'answering';
     this.clearTimers();
@@ -658,6 +686,7 @@ export class Room {
   }
 
   next() {
+    if (this.phase === 'picking') return this.autoPick();
     if (this.phase === 'answering') return this.endAnswering();
     if (this.phase === 'review') return this.finishReview();
     if (this.phase !== 'results' || !this.round) throw new GameError('Nothing to advance.');
@@ -665,9 +694,50 @@ export class Room {
       this.phase = 'final';
       this.recordWin();
       this.changed();
-    } else {
+    } else if (!this.openComeback(this.round.number + 1)) {
       this.startRound(this.round.number + 1);
     }
+  }
+
+  /**
+   * Comeback pick: the connected player in last place chooses the next category from a few choices.
+   * Skipped when it's off, a custom prompt is waiting, everyone is level, or there's nothing to choose from.
+   */
+  private openComeback(roundNumber: number): boolean {
+    if (!this.settings.comeback || this.customQueue.length) return false;
+    const humans = this.connectedHumans();
+    const low = Math.min(...humans.map((p) => p.score));
+    if (humans.length < 2 || humans.every((p) => p.score === low)) return false;
+    const categories = [...new Set(this.dealable().map((p) => p.category))];
+    if (categories.length < 2) return false;
+    const picker = pick(humans.filter((p) => p.score === low));
+    this.comeback = {
+      playerId: picker.id,
+      choices: shuffle(categories).slice(0, COMEBACK.choices),
+      deadline: Date.now() + COMEBACK.seconds * 1000,
+      roundNumber,
+    };
+    this.phase = 'picking';
+    this.clearTimers();
+    this.pickTimer = setTimeout(() => this.autoPick(), COMEBACK.seconds * 1000 + 400);
+    this.changed();
+    return true;
+  }
+
+  /** The player in last place chooses the next category. */
+  pickCategory(playerId: string | null, category: unknown) {
+    const c = this.comeback;
+    if (this.phase !== 'picking' || !c) throw new GameError('There’s nothing to pick right now.');
+    if (!playerId || playerId !== c.playerId) throw new GameError('It’s not your pick.');
+    if (!c.choices.includes(String(category))) throw new GameError('Pick one of the categories.');
+    this.startRound(c.roundNumber, { playerId: c.playerId, category: String(category), random: false });
+  }
+
+  /** Time ran out, the host skipped or the picker left: draw one of the choices at random. */
+  private autoPick() {
+    const c = this.comeback;
+    if (this.phase !== 'picking' || !c) return;
+    this.startRound(c.roundNumber, { playerId: c.playerId, category: pick(c.choices), random: true });
   }
 
   /** Adds the finished game to tonight's tally. Everyone tied on top shares the win (no win if nobody scored). */
@@ -683,13 +753,14 @@ export class Room {
 
   skipPrompt() {
     if (this.phase !== 'answering' || !this.round) throw new GameError('You can only skip while answering.');
-    this.startRound(this.round.number);
+    this.startRound(this.round.number, this.round.pickedBy);
   }
 
   backToLobby() {
     this.clearTimers();
     this.phase = 'lobby';
     this.round = null;
+    this.comeback = null;
     this.pairStreaks = {};
     for (const p of this.players.values()) p.score = 0;
     this.changed();
@@ -698,7 +769,8 @@ export class Room {
   clearTimers() {
     if (this.answerTimer) clearTimeout(this.answerTimer);
     if (this.voteTimer) clearTimeout(this.voteTimer);
-    this.answerTimer = this.voteTimer = null;
+    if (this.pickTimer) clearTimeout(this.pickTimer);
+    this.answerTimer = this.voteTimer = this.pickTimer = null;
     for (const t of this.typingTimers.values()) clearTimeout(t);
     this.typingTimers.clear();
   }
@@ -724,6 +796,7 @@ export class Room {
       hostConnected: this.hostSocketIds.size > 0,
       serverNow: Date.now(),
       awards: this.phase === 'final' ? computeAwards(this.stats, [...this.players.keys()]) : null,
+      comeback: this.comeback,
       tonight: { games: this.tonight.games, wins: { ...this.tonight.wins } },
       round: round && {
         number: round.number,
@@ -756,6 +829,7 @@ export class Room {
         combos: round.combos,
         powers: round.powers,
         sameOrders: round.sameOrders,
+        pickedBy: round.pickedBy,
       },
     };
   }

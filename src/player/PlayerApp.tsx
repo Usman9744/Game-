@@ -4,6 +4,7 @@ import { emit, forgetSession, savedToken, setSession } from '../lib/socket';
 import { resetGame, useGame } from '../lib/useGame';
 import { Head } from '../components/Head';
 import { TonightTally } from '../components/Tonight';
+import PlayerPicking from './PlayerPicking';
 import { Awards } from '../components/Awards';
 import { AnswerCountPicker, Announcer, RankOptionsEditor, rankOptionsReady, type CustomPromptType, ConnectionBanner, Logo, ModeBadge, useToast } from '../components/ui';
 import { useKeepAwake } from '../lib/wakeLock';
@@ -111,6 +112,7 @@ export default function PlayerApp({ initialCode }: { initialCode: string }) {
       <PlayerHeader room={room} you={you} act={act} showToast={showToast} onLeave={leave} />
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col px-4 pb-8">
         {room.phase === 'lobby' && <PlayerLobby room={room} you={you} act={act} />}
+        {room.phase === 'picking' && room.comeback && <PlayerPicking room={room} you={you} offset={offset} act={act} />}
         {room.phase === 'answering' && room.round && (
           room.round.prompt.kind === 'rank'
             ? <PlayerRank key={`${room.round.number}-${room.round.prompt.id}`} room={room} you={you} offset={offset} act={act} />
@@ -274,6 +276,9 @@ function PlayerLobby({ room, you, act }: { room: RoomState; you: YouState; act: 
         {room.settings.powerUps && (
           <div className="mt-1">🎯 🧿 💰 Power-ups on: you get one All in, one Jinx and one Banker this game. Use one per round.</div>
         )}
+        {room.settings.comeback && (
+          <div className="mt-1">🔄 Comeback pick on: whoever is last chooses the next round’s category.</div>
+        )}
         {room.settings.rankings && (
           <div className="mt-1">🏆 Ranking rounds on: sometimes you’ll put a few options in order instead of writing answers.</div>
         )}
@@ -342,6 +347,10 @@ function announce(room: RoomState, you: YouState): string {
   const r = room.round;
   const me = room.players.find((p) => p.id === you.id);
   switch (room.phase) {
+    case 'picking':
+      return room.comeback?.playerId === you.id
+        ? `Comeback pick: you're in last place, so you choose the next category: ${room.comeback.choices.join(', ')}.`
+        : `Comeback pick: ${room.players.find((p) => p.id === room.comeback?.playerId)?.name ?? 'last place'} is choosing the next category.`;
     case 'lobby':
       return `In the lobby with ${room.players.length} players.`;
     case 'answering':
