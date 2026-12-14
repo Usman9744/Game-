@@ -222,6 +222,22 @@ picked when answers close is used up, even if you wrote nothing (All in and an e
 score 0). A friend who writes nothing has matched nobody, so a jinx on them pays out. If the host
 skips the question, nothing is used up.
 
+### Ranking rounds
+
+With **🏆 Ranking rounds** on in the lobby (the default), about 1 round in 4 is a ranking: the
+question comes with 3, 4 or 5 options ("Football GOATs: Messi, Ronaldo, Neymar") and everyone puts
+them in order on their phone. Tap your #1, then your #2, and so on; the last one fills itself in.
+Tap a placed option to take it (and everything below it) back out.
+
+| Situation | Points |
+|---|---|
+| *N* players (N ≥ 2) put the same option in the same place | **N** points each, for that place |
+| 🏆 Your whole order is identical to at least one other player's | **+3** each (×2 on the double final round) |
+
+Only full rankings can earn the same-order bonus. Power-ups work as usual (💰 Banker banks one of
+your places, e.g. "#1 Messi"). There are no objections in ranking rounds: the options are fixed.
+Ranking rounds don't come up when the lobby's Questions setting is *Quick-fire only*.
+
 ### Modes
 
 | Mode | Answers | Notes |
@@ -259,23 +275,26 @@ Ties share an award; if *everyone* ties, nobody gets it. Your own awards are hig
 
 ### Question packs
 
-Switch packs on and off in the lobby (at least one stays on). With every pack on, about half the
-rounds come from Everyday and a quarter from each of the others.
+Switch packs on and off in the lobby (at least one stays on). With the default packs on, about half
+the rounds come from Everyday and a quarter from each of the others.
 
 | Pack | What's in it |
 |---|---|
-| 🌍 **Everyday** | Food, films, habits, travel, hypotheticals, home, work, nature, parties, words (159 questions) |
-| 🏏 **Pakistan** | Desi food, cricket, shaadis, aunties, load shedding, the family WhatsApp group (40 questions) |
-| ⚽ **Football** | Clubs, legends, the GOAT debate, five-a-side, FIFA excuses (32 questions) |
+| 🌍 **Everyday** | Food, films, habits, travel, hypotheticals, home, work, nature, parties, words (196 questions, 32 of them rankings) |
+| 🏏 **Pakistan** | Desi food, cricket, mithai, shaadis, Eid, the family WhatsApp group (52 questions, 12 rankings) |
+| ⚽ **Football** | Clubs, legends, the GOAT debate, five-a-side, managers (44 questions, 12 rankings) |
+| 📼 **Classic** | The original 231-question deck from before the refresh. Off by default |
 
-Each pack has quick-fire, think-alike and single-answer questions, and its own backdrop on the TV.
-Add more in `shared/prompts.ts`.
+Each pack has quick-fire, think-alike, single-answer and (except Classic) ranking questions, and
+every category has its own backdrop on the TV. Add more in `shared/prompts.ts`; the Classic deck is
+in `shared/prompts-classic.ts`.
 
 ### Custom prompts
 
 Anyone can add prompts, in the lobby on the TV or at any time from a phone (**✏️ Prompt** in the
-header). Custom prompts go to the front of the queue. Tick *Single answer only* for prompts like
-"The best thing about Dave".
+header). Custom prompts go to the front of the queue. Choose how many answers it takes: **1**
+(plays as Single Shot, e.g. "The best thing about Dave"), **3** or **5**. Or choose **🏆 Ranking**
+and type 3 to 5 options for everyone to put in order.
 
 ### Host controls
 
@@ -312,7 +331,9 @@ great-minds/
 │  ├─ types.ts        State shapes, modes, scoring constants
 │  ├─ scoring.ts      Normalization, pile grouping, merge (union-find), scoring, partner pairing
 │  ├─ suggest.ts      Near-miss detection (plural / typo / article / contains) for merge suggestions
-│  └─ prompts.ts      Built-in deck: 159 prompts across 10 categories
+│  ├─ ranking.ts      Ranking rounds: storing places as piles, cleaning orders, the same-order bonus
+│  ├─ prompts.ts      Built-in deck: Everyday, Pakistan and Football packs, with ranking questions
+│  └─ prompts-classic.ts  The original deck (Classic pack)
 ├─ src/               React + Tailwind client
 │  ├─ App.tsx         Routes: /  ·  /host[/CODE]  ·  /play/CODE  ·  /CODE
 │  ├─ host/           TV screens: Lobby (QR, settings), Answering, Reveal (+ vote overlay), Final podium
