@@ -3,6 +3,7 @@ import { COLOR_NAMES, COLORS, FACES, MAX_NAME_LENGTH, MIN_PLAYERS, MODE_INFO, ST
 import { emit, forgetSession, savedToken, setSession } from '../lib/socket';
 import { resetGame, useGame } from '../lib/useGame';
 import { Head } from '../components/Head';
+import { TonightTally } from '../components/Tonight';
 import { Awards } from '../components/Awards';
 import { AnswerCountPicker, Announcer, RankOptionsEditor, rankOptionsReady, type CustomPromptType, ConnectionBanner, Logo, ModeBadge, useToast } from '../components/ui';
 import { useKeepAwake } from '../lib/wakeLock';
@@ -310,6 +311,7 @@ function PlayerFinal({ room, you, act }: { room: RoomState; you: YouState; act: 
           <Awards awards={room.awards} players={room.players} size="sm" highlight={you.id} />
         </div>
       )}
+      {room.tonight.games >= 2 && <TonightTally tonight={room.tonight} players={room.players} size="sm" highlight={you.id} />}
       {me.isVip && (
         <div className="flex w-full flex-col gap-2">
           <button className="btn btn-pink text-xl" onClick={() => act('game:start')}>Play again ↻</button>

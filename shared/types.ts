@@ -265,6 +265,14 @@ export interface RoundPublic {
   sameOrders: SameOrder[] | null;
 }
 
+/** Running tally across "Play again" while the room lives (resets if the server restarts). */
+export interface Tonight {
+  /** Games finished in this room. */
+  games: number;
+  /** Player id -> games won (a shared win counts for everyone tied on top). */
+  wins: Record<string, number>;
+}
+
 export interface RoomState {
   code: string;
   phase: Phase;
@@ -276,6 +284,7 @@ export interface RoomState {
   serverNow: number;
   /** End-of-game titles, on the final screen only. */
   awards: Award[] | null;
+  tonight: Tonight;
 }
 
 export interface YouState {

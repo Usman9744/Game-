@@ -12,7 +12,7 @@ import {
   MAX_MERGE_PILES, OBJECTIONS_PER_ROUND, POWER_IDS, TYPING_WINDOW_MS, VOTE_SECONDS, roundSeconds,
   type PowerId, type PowerPicks, type PowerPlay,
   type AnswerGroup, type ComboResult, type Face, type MergeSuggestion, type VoteKind, type Mode, type Phase, type Prompt, type PromptKind, type PromptStyle, type PackId,
-  type PlayerStatus, type PublicPlayer, type RoomState, type Settings, type VoteResult, type YouState,
+  type PlayerStatus, type PublicPlayer, type RoomState, type Settings, type Tonight, type VoteResult, type YouState,
 } from '../shared/types';
 
 export class GameError extends Error {}
@@ -110,6 +110,8 @@ export class Room {
   private pairStreaks: Record<string, number> = {};
   /** Totals for the end-of-game awards. */
   private stats: GameStats = newStats();
+  /** Wins across "Play again" for as long as the room lives. */
+  private tonight: Tonight = { games: 0, wins: {} };
   private answerTimer: NodeJS.Timeout | null = null;
   private voteTimer: NodeJS.Timeout | null = null;
   private typingTimers = new Map<string, NodeJS.Timeout>();
@@ -225,6 +227,7 @@ export class Room {
     const p = this.players.get(id);
     if (!p) return [];
     this.players.delete(id);
+    delete this.tonight.wins[id];
     if (this.round) {
       this.round.partners = this.round.partners.map((t) => t.filter((x) => x !== id)).filter((t) => t.length);
       this.round.vote?.eligibleIds.delete(id);
@@ -660,9 +663,21 @@ export class Room {
     if (this.phase !== 'results' || !this.round) throw new GameError('Nothing to advance.');
     if (this.round.number >= this.settings.rounds) {
       this.phase = 'final';
+      this.recordWin();
       this.changed();
     } else {
       this.startRound(this.round.number + 1);
+    }
+  }
+
+  /** Adds the finished game to tonight's tally. Everyone tied on top shares the win (no win if nobody scored). */
+  private recordWin() {
+    const scores = [...this.players.values()].map((p) => p.score);
+    const top = Math.max(...scores);
+    this.tonight.games++;
+    if (!(top > 0)) return;
+    for (const p of this.players.values()) {
+      if (p.score === top) this.tonight.wins[p.id] = (this.tonight.wins[p.id] ?? 0) + 1;
     }
   }
 
@@ -709,6 +724,7 @@ export class Room {
       hostConnected: this.hostSocketIds.size > 0,
       serverNow: Date.now(),
       awards: this.phase === 'final' ? computeAwards(this.stats, [...this.players.keys()]) : null,
+      tonight: { games: this.tonight.games, wins: { ...this.tonight.wins } },
       round: round && {
         number: round.number,
         mode: round.mode,

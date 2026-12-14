@@ -3,6 +3,7 @@ import QRCode from 'qrcode';
 import { MAX_PLAYERS, MIN_PLAYERS, MODE_INFO, PACK_IDS, PACK_INFO, STYLE_INFO, type Mode, type ModeSetting, type QuestionMix, type RoomState } from '../../shared/types';
 import { Head } from '../components/Head';
 import { AnswerCountPicker, FullscreenButton, RankOptionsEditor, rankOptionsReady, type CustomPromptType, Logo, MuteButton } from '../components/ui';
+import { TonightTally } from '../components/Tonight';
 import { prettyUrl } from '../lib/joinUrl';
 import { copyText } from '../lib/clipboard';
 import type { HostAct } from './HostApp';
@@ -82,9 +83,10 @@ export default function HostLobby({ room, act, joinUrl, joinBase, showToast }: P
       {/* Players + settings */}
       <section className="flex min-h-0 flex-col gap-5">
         <div className="panel flex min-h-[220px] flex-1 flex-col p-5">
-          <div className="mb-3 flex items-baseline justify-between">
-            <h2 className="text-2xl font-bold">Players <span className="opacity-60">{players.length}/{MAX_PLAYERS}</span></h2>
-            <button className="btn btn-ghost py-1.5 text-sm" onClick={() => act('bot:add')} disabled={players.length >= MAX_PLAYERS}>
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <h2 className="shrink-0 text-2xl font-bold">Players <span className="opacity-60">{players.length}/{MAX_PLAYERS}</span></h2>
+            {room.tonight.games > 0 && <TonightTally tonight={room.tonight} players={players} size="sm" row />}
+            <button className="btn btn-ghost shrink-0 py-1.5 text-sm" onClick={() => act('bot:add')} disabled={players.length >= MAX_PLAYERS}>
               🤖 Add practice bot
             </button>
           </div>

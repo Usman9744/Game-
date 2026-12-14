@@ -2,6 +2,7 @@ import type { RoomState } from '../../shared/types';
 import { Head } from '../components/Head';
 import { Confetti } from '../components/ui';
 import { Awards } from '../components/Awards';
+import { TonightTally } from '../components/Tonight';
 import type { HostAct } from './HostApp';
 
 const PODIUM = [
@@ -61,6 +62,12 @@ export default function HostFinal({ room, act }: { room: RoomState; act: HostAct
       {room.awards && room.awards.length > 0 && (
         <div className="relative z-10 w-full max-w-6xl">
           <Awards awards={room.awards} players={room.players} />
+        </div>
+      )}
+
+      {room.tonight.games >= 2 && (
+        <div className="relative z-10">
+          <TonightTally tonight={room.tonight} players={room.players} />
         </div>
       )}
 
