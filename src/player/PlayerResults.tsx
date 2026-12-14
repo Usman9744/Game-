@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { POWER_INFO, type RoomState, type YouState } from '../../shared/types';
+import { CALL_IT_INFO, POWER_INFO, type RoomState, type YouState } from '../../shared/types';
 import { Head } from '../components/Head';
 import { haptic } from '../lib/haptics';
 import type { PlayerAct } from './PlayerApp';
@@ -20,6 +20,8 @@ export default function PlayerResults({ room, you, act }: { room: RoomState; you
   const hive = round.combos?.hiveMind?.playerId === you.id ? round.combos.hiveMind : null;
   const myPlays = round.powers.filter((p) => p.playerId === you.id);
   const jinxedBy = round.powers.filter((p) => p.power === 'jinx' && p.targetId === you.id);
+  const myCall = round.calls?.find((c) => c.playerId === you.id);
+  const biggest = (round.groups ?? []).find((g) => g.id === myCall?.pileId) ?? (round.groups ?? []).find((g) => g.members.length >= 2);
   const signed = (n: number) => (n < 0 ? `−${-n}` : `+${n}`);
 
   useEffect(() => { if (pts > 0) haptic(60); }, [pts]);
@@ -102,6 +104,15 @@ export default function PlayerResults({ room, you, act }: { room: RoomState; you
             </div>
           );
         })}
+        {myCall && (
+          <div className={`anim-pop flex items-center justify-between rounded-2xl px-4 py-2.5 ${myCall.hit ? 'bg-sky/25' : 'bg-white/5'}`}>
+            <div className="min-w-0">
+              <div className="truncate font-semibold">{CALL_IT_INFO.emoji} You called “{myCall.guess}”</div>
+              <div className="text-xs opacity-70">{myCall.hit ? 'the biggest pile, nailed it!' : biggest ? `the biggest pile was “${biggest.label}”` : 'nobody matched anyone this round'}</div>
+            </div>
+            <div className={`font-display text-2xl font-bold ${myCall.hit ? '' : 'opacity-40'}`}>+{myCall.points}</div>
+          </div>
+        )}
         {jinxedBy.map((play) => (
           <div key={play.playerId} className="rounded-2xl bg-white/5 px-4 py-2 text-center text-sm">
             {POWER_INFO.jinx.emoji} {byId.get(play.playerId)?.name ?? 'Someone'} jinxed you… {(play.points ?? 0) > 0 ? 'and it worked 😬' : 'but you escaped 😎'}

@@ -68,6 +68,24 @@ export interface Settings {
   rankings: boolean;
   /** Between rounds, whoever is last picks the next round's category. */
   comeback: boolean;
+  /** While answering, players can also guess what the biggest pile will be. */
+  callIt: boolean;
+}
+
+export const CALL_IT = { bonus: 2 } as const;
+export const CALL_IT_INFO = {
+  label: 'Call it',
+  emoji: '📣',
+  blurb: `Also type what you think the biggest pile will be: +${CALL_IT.bonus} if you’re right.`,
+};
+/** A player's "Call it" guess, once the round is scored. */
+export interface CallResult {
+  playerId: string;
+  guess: string;
+  hit: boolean;
+  /** The biggest pile it matched. */
+  pileId: string | null;
+  points: number;
 }
 
 export const COMEBACK = { choices: 3, seconds: 15 } as const;
@@ -300,6 +318,10 @@ export interface RoundPublic {
   sameOrders: SameOrder[] | null;
   /** Comeback pick: who chose this round's category. */
   pickedBy: PickedBy | null;
+  /** Players can "call it" this round (setting on, not a ranking). */
+  callIt: boolean;
+  /** "Call it" guesses, revealed once the round is scored (points included in pointsByPlayer). */
+  calls: CallResult[] | null;
 }
 
 /** Running tally across "Play again" while the room lives (resets if the server restarts). */
@@ -337,6 +359,8 @@ export interface YouState {
   powersLeft: PowerId[];
   /** Power-ups lined up for this round. */
   picks: PowerPicks;
+  /** Your "Call it" guess this round. */
+  call: string;
 }
 
 export interface Ack<T = unknown> {

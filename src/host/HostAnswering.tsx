@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { MODE_INFO, RANK_INFO, type Mode, type RoomState } from '../../shared/types';
+import { CALL_IT_INFO, MODE_INFO, RANK_INFO, type Mode, type RoomState } from '../../shared/types';
 import { Head } from '../components/Head';
 import { DoubleChip, PickedChip, StyleChip, TimerRing, prefersReducedMotion, useCompact } from '../components/ui';
 import { ProgressRing, RingArea, stillThinking } from './answering/ProgressRing';
@@ -94,6 +94,11 @@ function PromptBanner({ room, seconds }: { room: RoomState; seconds: number }) {
         </span>
         <StyleChip style={round.prompt.style} />
         {round.double && <DoubleChip />}
+        {round.callIt && (
+          <span title={CALL_IT_INFO.blurb} className="rounded-full border-2 border-sky/60 bg-sky/15 px-3 py-0.5 text-sm font-bold tracking-wider text-sky">
+            <span aria-hidden="true">{CALL_IT_INFO.emoji} </span>CALL IT ON
+          </span>
+        )}
       </div>
       <h1 className="min-w-0 flex-1 text-center font-display font-bold leading-tight compact:order-3 compact:basis-full" style={{ fontSize: 'clamp(1.5rem, 3.1vw, 3.25rem)' }}>
         {round.prompt.text}

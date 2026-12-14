@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { COLOR_NAMES, COLORS, FACES, MAX_NAME_LENGTH, MIN_PLAYERS, MODE_INFO, STYLE_INFO, type Face, type RoomState, type YouState } from '../../shared/types';
+import { CALL_IT, COLOR_NAMES, COLORS, FACES, MAX_NAME_LENGTH, MIN_PLAYERS, MODE_INFO, STYLE_INFO, type Face, type RoomState, type YouState } from '../../shared/types';
 import { emit, forgetSession, savedToken, setSession } from '../lib/socket';
 import { resetGame, useGame } from '../lib/useGame';
 import { Head } from '../components/Head';
@@ -275,6 +275,9 @@ function PlayerLobby({ room, you, act }: { room: RoomState; you: YouState; act: 
         </div>
         {room.settings.powerUps && (
           <div className="mt-1">🎯 🧿 💰 Power-ups on: you get one All in, one Jinx and one Banker this game. Use one per round.</div>
+        )}
+        {room.settings.callIt && (
+          <div className="mt-1">📣 Call it on: you can also guess what the biggest pile will be, for +{CALL_IT.bonus}.</div>
         )}
         {room.settings.comeback && (
           <div className="mt-1">🔄 Comeback pick on: whoever is last chooses the next round’s category.</div>

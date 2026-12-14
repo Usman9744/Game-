@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { POWER_INFO, RANK, SCORING, VOTE_SECONDS, type AnswerGroup, type PowerPlay, type PublicPlayer, type RoomState } from '../../shared/types';
+import { CALL_IT_INFO, POWER_INFO, RANK, SCORING, VOTE_SECONDS, type AnswerGroup, type PowerPlay, type PublicPlayer, type RoomState } from '../../shared/types';
 import { normalizeAnswer } from '../../shared/scoring';
 import { parseRankAnswer } from '../../shared/ranking';
 import { Head } from '../components/Head';
@@ -241,6 +241,22 @@ export default function HostReveal({ room, offset, act }: { room: RoomState; off
                     <div className="text-sm font-bold text-sun">+{so.bonus} each</div>
                   </div>
                 ))}
+              </section>
+            )}
+            {!!round.calls?.length && (
+              <section aria-label="Call it" className="mb-2 flex flex-col gap-1.5">
+                <div className="text-xl font-bold">{CALL_IT_INFO.emoji} Called it</div>
+                {round.calls.filter((c) => c.hit).map((c) => (
+                  <div key={c.playerId} className="anim-pop flex items-center gap-2 rounded-2xl bg-sky/20 px-2 py-1.5">
+                    <PlayHead id={c.playerId} byId={byId} />
+                    <div className="min-w-0 flex-1 break-words font-semibold leading-tight">{byId.get(c.playerId)?.name}: “{c.guess}”</div>
+                    <div className="font-display text-xl font-bold text-sun">+{c.points}</div>
+                  </div>
+                ))}
+                {round.calls.every((c) => !c.hit) && <div className="text-sm opacity-75">Nobody called the biggest pile.</div>}
+                {round.calls.some((c) => !c.hit) && round.calls.some((c) => c.hit) && (
+                  <div className="text-xs opacity-60">Missed: {round.calls.filter((c) => !c.hit).map((c) => `${byId.get(c.playerId)?.name} (“${c.guess}”)`).join(', ')}</div>
+                )}
               </section>
             )}
             {plays.length > 0 && <PowerResults plays={plays} byId={byId} />}

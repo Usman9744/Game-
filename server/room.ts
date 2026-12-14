@@ -5,9 +5,10 @@ import { suggestMerges } from '../shared/suggest';
 import { scoreCombos } from '../shared/combos';
 import { computeAwards, newStats, recordRound, type GameStats } from '../shared/awards';
 import { scorePowers } from '../shared/powers';
+import { scoreCalls } from '../shared/callit';
 import { cleanOptions, cleanRanking, rankAnswer, scoreSameOrders } from '../shared/ranking';
 import {
-  CUSTOM_ANSWER_COUNTS, DEFAULT_PACKS, RANK, COMEBACK, type SameOrder, type ComebackPick, type PickedBy,
+  CUSTOM_ANSWER_COUNTS, DEFAULT_PACKS, RANK, COMEBACK, type SameOrder, type ComebackPick, type PickedBy, type CallResult,
   COLORS, FACES, MAX_ANSWER_LENGTH, MAX_NAME_LENGTH, MAX_PLAYERS, MIN_PLAYERS, MODE_INFO, PACK_IDS, PACK_INFO,
   MAX_MERGE_PILES, OBJECTIONS_PER_ROUND, POWER_IDS, TYPING_WINDOW_MS, VOTE_SECONDS, roundSeconds,
   type PowerId, type PowerPicks, type PowerPlay,
@@ -35,6 +36,8 @@ interface Player {
   /** Power-ups already used this game. */
   powersUsed: Set<PowerId>;
   picks: PowerPicks;
+  /** "Call it" guess for this round. */
+  call: string;
 }
 
 const noPicks = (): PowerPicks => ({ allIn: false, jinx: null, banker: null });
@@ -74,6 +77,9 @@ interface Round {
   /** Ranking rounds: players with identical orders (once scored). */
   sameOrders: SameOrder[] | null;
   pickedBy: PickedBy | null;
+  /** Whether "Call it" is open this round, and the scored guesses. */
+  callIt: boolean;
+  calls: CallResult[] | null;
 }
 
 /** How many answers (or options to rank) this round takes. */
@@ -102,7 +108,7 @@ export class Room {
   lastActivity = Date.now();
 
   phase: Phase = 'lobby';
-  settings: Settings = { rounds: 6, answerSeconds: 60, mode: 'random', questions: 'mix', packs: [...DEFAULT_PACKS], combos: true, doubleFinal: true, powerUps: true, rankings: true, comeback: true };
+  settings: Settings = { rounds: 6, answerSeconds: 60, mode: 'random', questions: 'mix', packs: [...DEFAULT_PACKS], combos: true, doubleFinal: true, powerUps: true, rankings: true, comeback: true, callIt: false };
   private players = new Map<string, Player>(); // insertion order = join order
   private round: Round | null = null;
   private customQueue: Prompt[] = [];
@@ -204,6 +210,7 @@ export class Room {
       lastTypedAt: 0,
       powersUsed: new Set(),
       picks: noPicks(),
+      call: '',
     };
     this.players.set(player.id, player);
     this.changed();
@@ -219,7 +226,7 @@ export class Room {
       id: randomUUID().slice(0, 8), token: '', name,
       color: COLORS.find((c) => !usedColors.has(c)) ?? pick(COLORS),
       face: pick(FACES), score: 0, isBot: true, socketIds: new Set(),
-      answers: [], locked: true, objectionsUsed: 0, hasVoted: false, lastTypedAt: 0, powersUsed: new Set(), picks: noPicks(),
+      answers: [], locked: true, objectionsUsed: 0, hasVoted: false, lastTypedAt: 0, powersUsed: new Set(), picks: noPicks(), call: '',
     };
     this.players.set(bot.id, bot);
     this.changed();
@@ -262,6 +269,7 @@ export class Room {
     if (typeof patch.powerUps === 'boolean') s.powerUps = patch.powerUps;
     if (typeof patch.rankings === 'boolean') s.rankings = patch.rankings;
     if (typeof patch.comeback === 'boolean') s.comeback = patch.comeback;
+    if (typeof patch.callIt === 'boolean') s.callIt = patch.callIt;
     if (Array.isArray(patch.packs)) {
       const packs = PACK_IDS.filter((id) => patch.packs!.includes(id));
       if (packs.length) s.packs = packs; // at least one pack stays on
@@ -401,6 +409,7 @@ export class Room {
       p.objectionsUsed = 0;
       p.hasVoted = false;
       p.picks = noPicks();
+      p.call = '';
     }
     const seconds = roundSeconds(this.settings.answerSeconds, prompt.style, countFor({ mode, prompt }));
     this.round = {
@@ -409,6 +418,7 @@ export class Room {
       deadline: Date.now() + seconds * 1000,
       partners: mode === 'partner' ? makePartners([...this.players.keys()]) : [],
       subs: [], merges: [], rejected: [], suggestions: [], groups: null, vote: null, lastVote: null, points: null, bonus: null, combos: null, powers: [], sameOrders: null, pickedBy,
+      callIt: this.settings.callIt && prompt.kind !== 'rank', calls: null,
     };
     this.phase = 'answering';
     this.clearTimers();
@@ -436,6 +446,17 @@ export class Room {
       this.typingTimers.delete(p.id);
       if (this.phase === 'answering') this.changed();
     }, TYPING_WINDOW_MS + 50));
+  }
+
+  /** "Call it": guess what the biggest pile will be. Can still change after locking in, until answers close. */
+  setCall(playerId: string | null, guess: unknown) {
+    const p = this.getPlayer(playerId);
+    if (this.phase !== 'answering' || !this.round) throw new GameError('Answers are closed.');
+    if (!this.round.callIt) throw new GameError('There’s no calling it this round.');
+    const next = cleanAnswer(String(guess ?? ''), MAX_ANSWER_LENGTH);
+    if (next === p.call) return;
+    p.call = next;
+    this.changed();
   }
 
   /** Line up power-ups for this round. They stay secret, and are only used up, when answers close. */
@@ -673,6 +694,10 @@ export class Room {
       round.sameOrders = same.sameOrders;
       for (const [id, b] of Object.entries(same.bonusByPlayer)) if (id in points) points[id] += b;
     }
+    if (round.callIt) {
+      round.calls = scoreCalls(round.groups, [...this.players.values()].map((p) => ({ playerId: p.id, guess: p.call })));
+      for (const c of round.calls) if (c.playerId in points) points[c.playerId] += c.points;
+    }
     round.powers = scorePowers(round.groups, round.powers);
     for (const play of round.powers) if (play.playerId in points) points[play.playerId] += play.points ?? 0;
     for (const [id, pts] of Object.entries(points)) {
@@ -830,6 +855,8 @@ export class Room {
         powers: round.powers,
         sameOrders: round.sameOrders,
         pickedBy: round.pickedBy,
+        callIt: round.callIt,
+        calls: round.calls,
       },
     };
   }
@@ -847,6 +874,7 @@ export class Room {
       hasVoted: !!this.round?.vote?.votes.has(p.id),
       powersLeft: this.settings.powerUps ? POWER_IDS.filter((id) => !p.powersUsed.has(id)) : [],
       picks: p.picks,
+      call: p.call,
     };
   }
 

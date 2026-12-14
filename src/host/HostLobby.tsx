@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
-import { MAX_PLAYERS, MIN_PLAYERS, MODE_INFO, PACK_IDS, PACK_INFO, STYLE_INFO, type Mode, type ModeSetting, type QuestionMix, type RoomState } from '../../shared/types';
+import { CALL_IT, CALL_IT_INFO, MAX_PLAYERS, MIN_PLAYERS, MODE_INFO, PACK_IDS, PACK_INFO, STYLE_INFO, type Mode, type ModeSetting, type QuestionMix, type RoomState } from '../../shared/types';
 import { Head } from '../components/Head';
 import { AnswerCountPicker, FullscreenButton, RankOptionsEditor, rankOptionsReady, type CustomPromptType, Logo, MuteButton } from '../components/ui';
 import { TonightTally } from '../components/Tonight';
@@ -180,6 +180,14 @@ export default function HostLobby({ room, act, joinUrl, joinBase, showToast }: P
                 <span className="text-xl" aria-hidden="true">🔄</span>
                 <span className="font-semibold">Comeback pick</span>
                 <span aria-hidden="true" className={`grid h-5 w-5 place-items-center rounded-full text-xs font-bold ${settings.comeback ? 'bg-bubble text-ink' : 'bg-white/15'}`}>{settings.comeback ? '✓' : ''}</span>
+              </button>
+              <button title={`While answering, players can also type what they think the biggest pile will be: +${CALL_IT.bonus} if they're right. Not on ranking rounds.`}
+                onClick={() => act('settings:update', { callIt: !settings.callIt })}
+                aria-pressed={settings.callIt}
+                className={`flex items-center gap-2 rounded-2xl border-[3px] px-3 py-1.5 transition ${settings.callIt ? 'border-bubble bg-bubble/15' : 'border-white/10 bg-white/5 opacity-70 hover:bg-white/10'}`}>
+                <span className="text-xl" aria-hidden="true">{CALL_IT_INFO.emoji}</span>
+                <span className="font-semibold">Call it</span>
+                <span aria-hidden="true" className={`grid h-5 w-5 place-items-center rounded-full text-xs font-bold ${settings.callIt ? 'bg-bubble text-ink' : 'bg-white/15'}`}>{settings.callIt ? '✓' : ''}</span>
               </button>
               <button title="About 1 round in 4 is a ranking: put 3–5 options in order. Every spot you share with someone scores, and the exact same order earns a bonus."
                 onClick={() => act('settings:update', { rankings: !settings.rankings })}

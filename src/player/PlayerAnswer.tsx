@@ -7,6 +7,7 @@ import { emit } from '../lib/socket';
 import { haptic } from '../lib/haptics';
 import type { PlayerAct } from './PlayerApp';
 import { NO_PICKS, PowerSummary, PowerTray } from './PowerTray';
+import { CallItBox } from './CallIt';
 
 export default function PlayerAnswer({ room, you, offset, act }: { room: RoomState; you: YouState; offset: number; act: PlayerAct }) {
   const round = room.round!;
@@ -91,6 +92,7 @@ export default function PlayerAnswer({ room, you, offset, act }: { room: RoomSta
             ))}
             <PowerSummary picks={picks} friends={friends} draft={draft} className="mt-1" />
           </div>
+          {round.callIt && <CallItBox initial={you.call} />}
           <button className="btn btn-cream" onClick={() => act('answers:lock', { locked: false })}>✏️ Edit answers</button>
           <div className="text-center text-sm opacity-70">{round.lockedCount}/{round.activeCount} players locked in</div>
         </div>
@@ -132,6 +134,7 @@ export default function PlayerAnswer({ room, you, offset, act }: { room: RoomSta
           {you.powersLeft.length > 0 && (
             <PowerTray picks={picks} left={you.powersLeft} friends={friends} draft={draft} double={round.double} onChange={choose} />
           )}
+          {round.callIt && <CallItBox initial={you.call} />}
           <button className="btn btn-pink mt-2 py-4 text-2xl" disabled={filled === 0}>
             Lock in {filled < n && filled > 0 ? `(${filled}/${n})` : ''} 🔒
           </button>
