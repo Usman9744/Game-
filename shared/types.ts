@@ -12,7 +12,7 @@ export type PackId = 'everyday' | 'pakistan' | 'football' | 'classic';
 export const PACK_INFO: Record<PackId, { label: string; emoji: string; blurb: string; weight: number }> = {
   everyday: { label: 'Everyday', emoji: '🌍', blurb: 'Food, films, habits, travel, hypotheticals and more', weight: 2 },
   pakistan: { label: 'Pakistan', emoji: '🏏', blurb: 'Desi food, cricket, shaadis, aunties and load shedding', weight: 1 },
-  football: { label: 'Football', emoji: '⚽', blurb: 'Clubs, legends, the GOAT debate and five-a-side', weight: 1 },
+  football: { label: 'Football', emoji: '⚽', blurb: 'Clubs, legends, who’s the better player, five-a-side', weight: 1 },
   classic: { label: 'Classic', emoji: '📼', blurb: 'The original question deck, from before the refresh', weight: 2 },
 };
 export const PACK_IDS = Object.keys(PACK_INFO) as PackId[];

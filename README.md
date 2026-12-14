@@ -225,7 +225,7 @@ skips the question, nothing is used up.
 ### Ranking rounds
 
 With **🏆 Ranking rounds** on in the lobby (the default), about 1 round in 4 is a ranking: the
-question comes with 3, 4 or 5 options ("Football GOATs: Messi, Ronaldo, Neymar") and everyone puts
+question comes with 3, 4 or 5 options ("Who’s the better player? Reus, Lewandowski, Suárez") and everyone puts
 them in order on their phone. Tap your #1, then your #2, and so on; the last one fills itself in.
 Tap a placed option to take it (and everything below it) back out.
 
@@ -235,7 +235,7 @@ Tap a placed option to take it (and everything below it) back out.
 | 🏆 Your whole order is identical to at least one other player's | **+3** each (×2 on the double final round) |
 
 Only full rankings can earn the same-order bonus. Power-ups work as usual (💰 Banker banks one of
-your places, e.g. "#1 Messi"). There are no objections in ranking rounds: the options are fixed.
+your places, e.g. "#1 Reus"). There are no objections in ranking rounds: the options are fixed.
 Ranking rounds don't come up when the lobby's Questions setting is *Quick-fire only*.
 
 ### Modes
@@ -282,7 +282,7 @@ the rounds come from Everyday and a quarter from each of the others.
 |---|---|
 | 🌍 **Everyday** | Food, films, habits, travel, hypotheticals, home, work, nature, parties, words (196 questions, 32 of them rankings) |
 | 🏏 **Pakistan** | Desi food, cricket, mithai, shaadis, Eid, the family WhatsApp group (52 questions, 12 rankings) |
-| ⚽ **Football** | Clubs, legends, the GOAT debate, five-a-side, managers (44 questions, 12 rankings) |
+| ⚽ **Football** | Clubs, legends, “who’s the better player?”, five-a-side, managers (47 questions, 15 rankings) |
 | 📼 **Classic** | The original 231-question deck from before the refresh. Off by default |
 
 Each pack has quick-fire, think-alike, single-answer and (except Classic) ranking questions, and

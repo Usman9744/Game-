@@ -123,7 +123,7 @@ export function RankOptionsEditor({ options, onChange, inputClass = 'input' }: {
         <div key={i} className="flex items-center gap-2">
           <span className="w-6 text-center font-bold opacity-60">{i + 1}</span>
           <input className={inputClass} value={o} maxLength={RANK.maxOptionLength} aria-label={`Option ${i + 1}`}
-            placeholder={['e.g. Messi', 'e.g. Ronaldo', 'e.g. Neymar', 'Option 4', 'Option 5'][i]} onChange={(e) => set(i, e.target.value)} />
+            placeholder={['e.g. Reus', 'e.g. Lewandowski', 'e.g. Suárez', 'Option 4', 'Option 5'][i]} onChange={(e) => set(i, e.target.value)} />
           {options.length > RANK.minOptions && (
             <button type="button" className="shrink-0 rounded-full bg-current/10 px-2.5 py-1 text-sm" aria-label={`Remove option ${i + 1}`}
               onClick={() => onChange(options.filter((_, j) => j !== i))}>✕</button>
