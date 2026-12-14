@@ -12,7 +12,8 @@ import HostFinal from './HostFinal';
 
 let booted = false; // guard against React StrictMode running the boot effect twice
 
-export type HostAct = (event: string, payload?: object) => Promise<void>;
+/** Send an action; resolves false (after showing the error) if the server refused it. */
+export type HostAct = (event: string, payload?: object) => Promise<boolean>;
 
 export default function HostApp({ code }: { code?: string }) {
   const { room, offset, connected } = useGame();
@@ -44,8 +45,10 @@ export default function HostApp({ code }: { code?: string }) {
   const act: HostAct = useCallback(async (event, payload = {}) => {
     try {
       await emit(event, payload);
+      return true;
     } catch (e) {
       showToast((e as Error).message);
+      return false;
     }
   }, [showToast]);
 

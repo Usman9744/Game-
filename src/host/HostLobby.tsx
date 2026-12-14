@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
-import { MAX_PLAYERS, MIN_PLAYERS, MODE_INFO, PACK_IDS, PACK_INFO, STYLE_INFO, type CustomAnswerCount, type Mode, type ModeSetting, type QuestionMix, type RoomState } from '../../shared/types';
+import { MAX_PLAYERS, MIN_PLAYERS, MODE_INFO, PACK_IDS, PACK_INFO, STYLE_INFO, type Mode, type ModeSetting, type QuestionMix, type RoomState } from '../../shared/types';
 import { Head } from '../components/Head';
-import { AnswerCountPicker, FullscreenButton, Logo, MuteButton } from '../components/ui';
+import { AnswerCountPicker, FullscreenButton, RankOptionsEditor, rankOptionsReady, type CustomPromptType, Logo, MuteButton } from '../components/ui';
 import { prettyUrl } from '../lib/joinUrl';
 import { copyText } from '../lib/clipboard';
 import type { HostAct } from './HostApp';
@@ -23,7 +23,9 @@ const MODE_OPTIONS: Array<{ value: ModeSetting; label: string; emoji: string; bl
 export default function HostLobby({ room, act, joinUrl, joinBase, showToast }: Props) {
   const [qr, setQr] = useState('');
   const [prompt, setPrompt] = useState('');
-  const [answerCount, setAnswerCount] = useState<CustomAnswerCount>(3);
+  const [answerCount, setAnswerCount] = useState<CustomPromptType>(3);
+  const [options, setOptions] = useState<string[]>(['', '', '']);
+  const ready = !!prompt.trim() && (answerCount !== 'rank' || rankOptionsReady(options));
 
   useEffect(() => {
     QRCode.toDataURL(joinUrl, { margin: 1, width: 360, color: { dark: '#1b1640', light: '#fff8e7' } })
@@ -35,9 +37,13 @@ export default function HostLobby({ room, act, joinUrl, joinBase, showToast }: P
 
   const addPrompt = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!prompt.trim()) return;
-    await act('prompt:add', { text: prompt, answers: answerCount, author: 'Host' });
+    if (!ready) return;
+    const ok = await act('prompt:add', answerCount === 'rank'
+      ? { text: prompt, options: options.filter((o) => o.trim()), author: 'Host' }
+      : { text: prompt, answers: answerCount, author: 'Host' });
+    if (!ok) return;
     setPrompt('');
+    setOptions(['', '', '']);
     showToast('Prompt added to the deck!', 'info');
   };
 
@@ -206,9 +212,10 @@ export default function HostLobby({ room, act, joinUrl, joinBase, showToast }: P
             <div className="flex gap-2">
               <input className="input py-2 text-base" aria-label="Custom prompt" placeholder="e.g. Things Dave always says" value={prompt}
                 maxLength={90} onChange={(e) => setPrompt(e.target.value)} />
-              <button className="btn btn-sky py-2" disabled={!prompt.trim()}>Add</button>
+              <button className="btn btn-sky py-2" disabled={!ready}>Add</button>
             </div>
             <AnswerCountPicker value={answerCount} onChange={setAnswerCount} />
+            {answerCount === 'rank' && <RankOptionsEditor options={options} onChange={setOptions} inputClass="input py-1.5 text-base" />}
           </form>
           <div className="flex flex-col items-stretch justify-center gap-2">
             <button className="btn btn-pink px-10 py-5 text-3xl" disabled={!enough} onClick={() => act('game:start')}>

@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { COLOR_NAMES, COLORS, FACES, MAX_NAME_LENGTH, MIN_PLAYERS, MODE_INFO, STYLE_INFO, type CustomAnswerCount, type Face, type RoomState, type YouState } from '../../shared/types';
+import { COLOR_NAMES, COLORS, FACES, MAX_NAME_LENGTH, MIN_PLAYERS, MODE_INFO, STYLE_INFO, type Face, type RoomState, type YouState } from '../../shared/types';
 import { emit, forgetSession, savedToken, setSession } from '../lib/socket';
 import { resetGame, useGame } from '../lib/useGame';
 import { Head } from '../components/Head';
 import { Awards } from '../components/Awards';
-import { AnswerCountPicker, Announcer, ConnectionBanner, Logo, ModeBadge, useToast } from '../components/ui';
+import { AnswerCountPicker, Announcer, RankOptionsEditor, rankOptionsReady, type CustomPromptType, ConnectionBanner, Logo, ModeBadge, useToast } from '../components/ui';
 import { useKeepAwake } from '../lib/wakeLock';
 import { shareOrCopy } from '../lib/clipboard';
 import PlayerAnswer from './PlayerAnswer';
@@ -209,8 +209,9 @@ function PlayerHeader({ room, you, act, showToast, onLeave }: {
       {sheet && (
         <PromptSheet
           onClose={() => setSheet(false)}
-          onAdd={async (text, answers) => {
-            if (await act('prompt:add', { text, answers, author: me.name })) {
+          onAdd={async (text, type, options) => {
+            const body = type === 'rank' ? { text, options, author: me.name } : { text, answers: type, author: me.name };
+            if (await act('prompt:add', body)) {
               showToast('Added! It will come up in a future round.', 'info');
               setSheet(false);
             }
@@ -221,23 +222,26 @@ function PlayerHeader({ room, you, act, showToast, onLeave }: {
   );
 }
 
-function PromptSheet({ onClose, onAdd }: { onClose: () => void; onAdd: (text: string, answers: CustomAnswerCount) => void }) {
+function PromptSheet({ onClose, onAdd }: { onClose: () => void; onAdd: (text: string, type: CustomPromptType, options: string[]) => void }) {
   const [text, setText] = useState('');
-  const [answers, setAnswers] = useState<CustomAnswerCount>(3);
+  const [answers, setAnswers] = useState<CustomPromptType>(3);
+  const [options, setOptions] = useState<string[]>(['', '', '']);
+  const ready = !!text.trim() && (answers !== 'rank' || rankOptionsReady(options));
   const ref = useRef<HTMLInputElement>(null);
   useEffect(() => ref.current?.focus(), []);
   return (
     <div className="fixed inset-0 z-40 flex items-end bg-black/50" onClick={onClose}>
       <form className="card w-full !rounded-b-none p-5" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Add a custom prompt"
         onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}
-        onSubmit={(e) => { e.preventDefault(); if (text.trim()) onAdd(text, answers); }}>
+        onSubmit={(e) => { e.preventDefault(); if (ready) onAdd(text, answers, options.filter((o) => o.trim())); }}>
         <div className="mb-1 text-xl font-bold">Add a custom prompt</div>
         <div className="mb-3 text-sm opacity-70">Inside jokes welcome. Custom prompts are played before the built-in deck.</div>
         <input ref={ref} className="input" maxLength={90} aria-label="Prompt text" placeholder="e.g. Things Dave always says" value={text} onChange={(e) => setText(e.target.value)} />
         <AnswerCountPicker className="mt-3" value={answers} onChange={setAnswers} />
+        {answers === 'rank' && <div className="mt-2"><RankOptionsEditor options={options} onChange={setOptions} /></div>}
         <div className="mt-4 flex gap-2">
           <button type="button" className="btn btn-cream flex-1" onClick={onClose}>Cancel</button>
-          <button className="btn btn-sky flex-1" disabled={!text.trim()}>Add prompt</button>
+          <button className="btn btn-sky flex-1" disabled={!ready}>Add prompt</button>
         </div>
       </form>
     </div>
